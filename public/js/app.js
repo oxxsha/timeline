@@ -19,7 +19,7 @@ const el = {
 
 export const app = {
   el, model: null, modes: {}, cur: null, playing: false, speed: 1, attract: true, menuOpen: true, finished: false,
-  host: null, layers2d: { base: null, labels: null, detail: null }, sat: null, satLike: true, basemap: 'sat', chainIdx: 0, camMode: 'follow',
+  host: null, layers2d: { base: null, labels: null, detail: null }, sat: null, satLike: true, basemap: 'sat', chainIdx: 0, camMode: 'all',
   scrubbing: false, busy: false,
   toast, onManualCam(v) { el.btnRecenter.classList.toggle('hidden', !v); },
 };
