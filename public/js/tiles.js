@@ -18,12 +18,12 @@ export const SOURCES = {
     attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
   },
   cartoDark: {
-    url: `https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
+    url: `https://{s}.basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
     subs: 'abcd', retina: true, maxZoom: 19,
     attribution: '© OpenStreetMap contributors © CARTO',
   },
   cartoLabels: {
-    url: `https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
+    url: `https://{s}.basemaps.cartocdn.com/rastertiles/dark_only_labels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
     subs: 'abcd', retina: true, maxZoom: 19,
     attribution: 'Label © OpenStreetMap contributors © CARTO',
   },
