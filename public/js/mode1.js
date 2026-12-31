@@ -91,12 +91,12 @@ export class Mode1 {
   _pad() {
     return { top: Math.min(210, this.vh * 0.27), bottom: Math.min(200, this.vh * 0.25), side: Math.min(40, this.vw * 0.06) };
   }
-  _fit(b) {
+  _fit(b, follow) {
     const m = this.model, { top, bottom, side } = this._pad();
-    const minSpan = m.kmToUnits(3);
+    const minSpan = m.kmToUnits(follow ? 1.2 : 3);
     const w = Math.max(b[2] - b[0], minSpan), h = Math.max(b[3] - b[1], minSpan);
     const aw = Math.max(60, this.vw - side * 2), ah = Math.max(60, this.vh - top - bottom);
-    const zoom = clamp(Math.log2(Math.min(aw / (w * 256), ah / (h * 256))), 2, 17);
+    const zoom = clamp(Math.log2(Math.min(aw / (w * 256), ah / (h * 256))), 2, follow ? 16.5 : 17);
     return { cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2, zoom };
   }
   _applyFc() {
@@ -110,8 +110,9 @@ export class Mode1 {
   _updateCamera(idx, dt) {
     if (this.manual) return;
     const m = this.model;
-    const b = m.trips.length ? m.cumBounds[Math.max(0, idx)] : m.bounds;
-    const target = this._fit(b);
+    const follow = this.app.camMode === 'follow' && m.trips.length > 0;
+    const b = m.trips.length ? (follow ? m.trips[Math.max(0, idx)].bounds : m.cumBounds[Math.max(0, idx)]) : m.bounds;
+    const target = this._fit(b, follow);
     if (!this.fc || this.snap) this.fc = target;
     else {
       this.fc.cx = damp(this.fc.cx, target.cx, 3, dt);
@@ -221,8 +222,10 @@ export class Mode1 {
     // peta dasar + label
     const L = this.app.layers2d;
     if (L.base) { L.base.beginFrame(); L.base.draw(ctx, this.cam, vw, vh, 1); L.base.endFrame(); }
+    // citra EOX paling tajam di zoom 14; lewat itu ditimpa citra Esri yang detail sampai zoom 17
+    if (L.detail && this.cam.zoom > 13) { L.detail.beginFrame(); L.detail.draw(ctx, this.cam, vw, vh, clamp(this.cam.zoom - 13, 0, 1)); L.detail.endFrame(); }
     if (this.app.satLike) { ctx.fillStyle = 'rgba(2,5,12,0.26)'; ctx.fillRect(0, 0, vw, vh); }
-    if (L.labels) { L.labels.beginFrame(); L.labels.draw(ctx, this.cam, vw, vh, 0.92); L.labels.endFrame(); }
+    if (L.labels) { L.labels.beginFrame(); L.labels.draw(ctx, this.cam, vw, vh, 1); L.labels.endFrame(); }
 
     // penanda rumah / kantor
     ctx.font = '600 11px Poppins, system-ui, sans-serif';
@@ -251,23 +254,15 @@ export class Mode1 {
       if (!done) { activeP = clamp((s - k.s0) / k.dur, 0, 1); continue; }
       if (s - k.s1 < 2) { recent.push(i); continue; }
       if (!this._visible(tr.bounds)) continue;
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = tr.cssHalo; ctx.lineWidth = 7;
+      ctx.strokeStyle = tr.css; ctx.lineWidth = 3;
       this._trace(ctx, tr, null); ctx.stroke();
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = tr.css; ctx.lineWidth = 2;
-      ctx.stroke();
     }
     // trip yang baru selesai: warna putih-mint memudar jadi warna aslinya
     for (const i of recent) {
       const tr = trips[i], w = 1 - clamp((s - sc[i].s1) / 2, 0, 1);
       const rgb = mixRgb(tr.rgb, WHITE_MINT, w * w);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = rgbCss(rgb, 0.14 + 0.16 * w); ctx.lineWidth = 7 + 4 * w;
+      ctx.strokeStyle = rgbCss(rgb, 0.95); ctx.lineWidth = 3;
       this._trace(ctx, tr, null); ctx.stroke();
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = rgbCss(rgb, 0.95); ctx.lineWidth = 2 + 1.2 * w;
-      ctx.stroke();
     }
 
     // trip yang sedang berjalan + kepala
@@ -281,23 +276,13 @@ export class Mode1 {
       tripKm = tr.km * pe;
       if (activeP >= 0) {
         const upto = tr.indexAt(pe);
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = 'rgba(120,255,220,0.2)'; ctx.lineWidth = 12;
+        ctx.strokeStyle = 'rgba(235,255,250,0.98)'; ctx.lineWidth = 3.5;
         this._trace(ctx, tr, upto); ctx.stroke();
-        ctx.strokeStyle = 'rgba(160,255,230,0.35)'; ctx.lineWidth = 6;
-        ctx.stroke();
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(225,255,246,0.98)'; ctx.lineWidth = 3;
-        ctx.stroke();
 
         const hx = (headX - this.cam.mx) * W + vw / 2, hy = (headY - this.cam.my) * W + vh / 2;
-        const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, 30);
-        g.addColorStop(0, 'rgba(210,255,240,0.95)'); g.addColorStop(0.25, 'rgba(120,255,220,0.35)'); g.addColorStop(1, 'rgba(120,255,220,0)');
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, 30, 0, Math.PI * 2); ctx.fill();
-        ctx.globalCompositeOperation = 'source-over';
         ctx.beginPath(); ctx.arc(hx, hy, 5, 0, Math.PI * 2);
         ctx.fillStyle = '#fff'; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.stroke();
         if (tripKm >= 0.1) this._pill(ctx, hx, hy, '+' + fmtKm(tripKm) + ' km');
       }
     }

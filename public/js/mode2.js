@@ -69,8 +69,8 @@ export class Mode2 {
       core.push({ pts: [x, ya, z, x, yb, z], t: [nOf(v.a), nOf(v.b)], rgb, r: w });
       halo.push({ pts: [x, ya, z, x, yb, z], t: [nOf(v.a), nOf(v.b)], rgb, r: w * 3.4 });
     }
-    this.matCore = trailMaterial(THREE, { alpha: 0.95, ghost: 0.1, fade: 0.8, head: 1, ageScale: 90 });
-    this.matHalo = trailMaterial(THREE, { alpha: 0.16, ghost: 0.05, fade: 0.8, head: 1.5, ageScale: 90 });
+    this.matCore = trailMaterial(THREE, { alpha: 0.95, ghost: 0.1, fade: 0.8, head: 0, ageScale: 90 });
+    this.matHalo = trailMaterial(THREE, { alpha: 0, ghost: 0, fade: 0.8, head: 0, ageScale: 90 });
     const mCore = new THREE.Mesh(makeTubeGeometry(THREE, buildTubeArrays(core, 5)), this.matCore);
     const mHalo = new THREE.Mesh(makeTubeGeometry(THREE, buildTubeArrays(halo, 4)), this.matHalo);
     mCore.renderOrder = 2; mHalo.renderOrder = 1;
@@ -126,6 +126,7 @@ export class Mode2 {
     this.head = new THREE.Group();
     this.headSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xa7fff0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     this.headSprite.scale.set(3.2, 3.2, 1);
+    this.headSprite.visible = false;
     this.headCore = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
     this.head.add(this.headSprite, this.headCore);
     scene.add(this.head);
@@ -139,6 +140,7 @@ export class Mode2 {
 
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: glow, color: 0x5eead4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     this.shadow.rotation.x = -Math.PI / 2;
+    this.shadow.visible = false;
     scene.add(this.shadow);
 
     this._v = new THREE.Vector3();

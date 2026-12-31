@@ -90,8 +90,8 @@ export class Mode3 {
       core.push({ pts, t: tt, rgb: tr.rgb, r: 0.016 * S });
       halo.push({ pts, t: tt, rgb: tr.rgb, r: 0.075 * S });
     }
-    this.matCore = trailMaterial(THREE, { alpha: 0.95, ghost: 0, fade: 0.45, head: 1, ageScale: 500 });
-    this.matHalo = trailMaterial(THREE, { alpha: 0.2, ghost: 0, fade: 0.4, head: 1.6, ageScale: 500 });
+    this.matCore = trailMaterial(THREE, { alpha: 0.95, ghost: 0, fade: 0.45, head: 0, ageScale: 500 });
+    this.matHalo = trailMaterial(THREE, { alpha: 0, ghost: 0, fade: 0.4, head: 0, ageScale: 500 });
     const mCore = new THREE.Mesh(makeTubeGeometry(THREE, buildTubeArrays(core, 5)), this.matCore);
     const mHalo = new THREE.Mesh(makeTubeGeometry(THREE, buildTubeArrays(halo, 4)), this.matHalo);
     mCore.frustumCulled = false; mHalo.frustumCulled = false;
@@ -123,6 +123,7 @@ export class Mode3 {
     const hs = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xb8fff2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     hs.scale.set(1.5 * S, 1.5 * S, 1);
     this.headSprite = hs;
+    hs.visible = false;
     const core2 = new THREE.Mesh(new THREE.SphereGeometry(0.05 * S, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.014 * S, 0.014 * S, 1.8 * S, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x8ffbe6, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     pillar.position.y = 0.9 * S;
@@ -131,6 +132,7 @@ export class Mode3 {
 
     this.pool = new THREE.Mesh(new THREE.PlaneGeometry(2.4 * S, 2.4 * S), new THREE.MeshBasicMaterial({ map: glow, color: 0x5eead4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     this.pool.rotation.x = -Math.PI / 2;
+    this.pool.visible = false;
     scene.add(this.pool);
 
     // garis kecepatan time-warp (anak kamera)

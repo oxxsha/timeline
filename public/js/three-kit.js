@@ -113,7 +113,7 @@ export function trailMaterial(THREE, { alpha = 1, ghost = 0.06, fade = 0.8, head
     fragmentShader: TRAIL_FRAG,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
     side: THREE.DoubleSide,
   });
 }

@@ -11,14 +11,14 @@ const el = {
   controls: $('#controls'), scrub: $('#scrub'), btnPlay: $('#btnPlay'), btnSpeed: $('#btnSpeed'),
   btnClose: $('#btnClose'), btnRecenter: $('#btnRecenter'), modeSwitch: $('#modeSwitch'),
   menu: $('#menu'), menuLead: $('#menuLead'), menuChips: $('#menuChips'), cards: $('#cards'), emptyBox: $('#emptyBox'),
-  dataNote: $('#dataNote'), btnBasemap: $('#btnBasemap'), btnLoad: $('#btnLoad'), btnPick: $('#btnPick'),
+  dataNote: $('#dataNote'), btnBasemap: $('#btnBasemap'), btnCam: $('#btnCam'), btnLoad: $('#btnLoad'), btnPick: $('#btnPick'),
   finish: $('#finish'), finishBig: $('#finishBig'), finishGrid: $('#finishGrid'), btnReplay: $('#btnReplay'), btnToMenu: $('#btnToMenu'),
   loading: $('#loading'), loadingText: $('#loadingText'), toast: $('#toast'), attrib: $('#attrib'), fileInput: $('#fileInput'),
 };
 
 export const app = {
   el, model: null, modes: {}, cur: null, playing: false, speed: 1, attract: true, menuOpen: true, finished: false,
-  host: null, layers2d: { base: null, labels: null }, sat: null, satLike: true, basemap: 'sat', chainIdx: 0,
+  host: null, layers2d: { base: null, labels: null, detail: null }, sat: null, satLike: true, basemap: 'sat', chainIdx: 0, camMode: 'follow',
   scrubbing: false, busy: false,
   toast, onManualCam(v) { el.btnRecenter.classList.toggle('hidden', !v); },
 };
@@ -68,7 +68,9 @@ function buildLayers2d() {
     app.layers2d.base = L;
   } else app.layers2d.base = null;
   app.layers2d.labels = app.basemap !== 'none' ? new TileLayer(SOURCES.cartoLabels) : null;
-  el.attrib.textContent = [src && src.attribution, app.layers2d.labels && SOURCES.cartoLabels.attribution].filter(Boolean).join(' · ');
+  // citra Esri hanya sebagai detail tambahan saat zoom dekat (EOX berhenti di zoom 14)
+  app.layers2d.detail = src === SOURCES.eox ? new TileLayer(SOURCES.esri) : null;
+  el.attrib.textContent = [src && src.attribution, app.layers2d.detail && SOURCES.esri.attribution, app.layers2d.labels && SOURCES.cartoLabels.attribution].filter(Boolean).join(' · ');
   el.btnBasemap.textContent = 'Peta: ' + BASEMAP_LABEL[app.basemap];
 }
 // urutan sumber untuk tekstur 3D, mulai dari yang sedang dipakai 2D
@@ -300,6 +302,11 @@ function bind() {
       const m = app.modes[id];
       if (m) { if (m.dispose) m.dispose(); delete app.modes[id]; }
     }
+  });
+  el.btnCam.addEventListener('click', () => {
+    app.camMode = app.camMode === 'follow' ? 'all' : 'follow';
+    el.btnCam.textContent = 'Kamera: ' + (app.camMode === 'follow' ? 'Ikuti' : 'Semua rute');
+    if (app.modes[1]) { app.modes[1].snap = true; if (app.modes[1].manual) app.modes[1].recenter(); }
   });
   el.btnLoad.addEventListener('click', () => el.fileInput.click());
   el.btnPick.addEventListener('click', () => el.fileInput.click());
