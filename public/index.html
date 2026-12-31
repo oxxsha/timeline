@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#05070d">
+  <title>Time Traveler</title>
+  <meta name="description" content="Putar ulang perjalananmu dari Google Maps Timeline dalam 2D dan 3D.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2305070d'/%3E%3Cpath d='M6 22c5-12 9 4 13-6s5-4 7-8' fill='none' stroke='%235eead4' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="map2d"></canvas>
+    <div id="map3d" class="hidden"></div>
+    <div class="shade top"></div>
+    <div class="shade bottom"></div>
+  </div>
+
+  <header id="hud" class="hidden" aria-live="off">
+    <div id="hudTitle">0 km</div>
+    <div id="hudSub"></div>
+  </header>
+  <div id="nowtag" class="hidden"></div>
+
+  <button id="btnRecenter" class="round small hidden" aria-label="Pusatkan peta" title="Pusatkan peta">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+  </button>
+
+  <div id="controls" class="hidden">
+    <div class="scrub"><input id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Linimasa"></div>
+    <div class="row">
+      <button id="btnClose" class="round" aria-label="Kembali ke menu" title="Menu (Esc)">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div id="modeSwitch" class="seg" role="group" aria-label="Mode tampilan">
+        <button data-mode="1" class="on" title="Mode 1 · Replay (tombol 1)"><b>1</b><span>Replay</span></button>
+        <button data-mode="2" title="Mode 2 · Space-Time Cube (tombol 2)"><b>2</b><span>Cube</span></button>
+        <button data-mode="3" title="Mode 3 · Time Warp (tombol 3)"><b>3</b><span>Warp</span></button>
+      </div>
+      <div class="pill">
+        <button id="btnPlay" aria-label="Jeda" title="Putar / jeda (Spasi)"></button>
+        <i></i>
+        <button id="btnSpeed" aria-label="Kecepatan" title="Kecepatan">1×</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="attrib"></div>
+
+  <section id="menu" class="overlay">
+    <div class="menu-inner">
+      <div class="brand"><span class="dot"></span>TIME TRAVELER</div>
+      <h1>Putar ulang <em>setiap perjalananmu.</em></h1>
+      <p class="lead" id="menuLead">Memuat data…</p>
+      <div class="chips" id="menuChips"></div>
+
+      <div class="empty hidden" id="emptyBox">
+        <strong>Belum ada data.</strong>
+        <span>Seret file <code>Timeline.json</code> ke halaman ini, atau pilih dari perangkatmu. File diproses di browser dan tidak diunggah ke mana pun.</span>
+        <button class="primary" id="btnPick">Pilih file Timeline.json</button>
+      </div>
+
+      <div class="cards" id="cards">
+        <button class="card" data-mode="1">
+          <svg class="thumb" viewBox="0 0 220 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16251f"/><stop offset="1" stop-color="#0a1016"/></linearGradient></defs>
+            <rect width="220" height="120" fill="url(#g1)"/>
+            <path d="M20 96c30-8 40-46 70-40s30 30 60 8 34-40 52-44" fill="none" stroke="#38e8c8" stroke-width="3" stroke-linecap="round"/>
+            <path d="M14 70c36 4 60-30 92-18s40 34 100 14" fill="none" stroke="#f472b6" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>
+            <path d="M30 30c30 20 60 8 80 30s50 6 84 18" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>
+            <circle cx="198" cy="20" r="4.5" fill="#fff"/><rect x="140" y="30" width="42" height="16" rx="6" fill="#08101a" stroke="#5eead4"/>
+          </svg>
+          <span class="num">1</span><h3>Replay</h3>
+          <p>Rekaman peta satelit. Jejak neon tergambar satu per satu, odometer kilometer berputar.</p>
+        </button>
+        <button class="card" data-mode="2">
+          <svg class="thumb" viewBox="0 0 220 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="220" height="120" fill="#070b16"/>
+            <polygon points="30,98 110,112 192,92 112,78" fill="#12203a" stroke="#2a4f86" stroke-width="1"/>
+            <g stroke-linecap="round" fill="none">
+              <path d="M70 94V30" stroke="#38bdf8" stroke-width="5" opacity=".5"/><path d="M150 90V18" stroke="#fbbf24" stroke-width="5" opacity=".5"/>
+              <path d="M70 80C90 78 120 84 150 76M70 62C95 60 118 66 150 58M70 44C92 42 120 48 150 40M70 30C100 28 120 30 150 24" stroke="#f472b6" stroke-width="2.4"/>
+            </g>
+            <ellipse cx="110" cy="52" rx="62" ry="11" fill="none" stroke="#5eead4" stroke-width="1.2" opacity=".7"/>
+          </svg>
+          <span class="num">2</span><h3>Space-Time Cube</h3>
+          <p>3D. Peta jadi lantai, waktu jadi tinggi. Putar dan jelajahi berminggu-minggu dalam satu pandangan.</p>
+        </button>
+        <button class="card" data-mode="3">
+          <svg class="thumb" viewBox="0 0 220 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="220" height="120" fill="#04050c"/>
+            <g stroke-linecap="round" stroke-width="1.6">
+              <path d="M110 60L20 14" stroke="#38bdf8"/><path d="M110 60L60 6" stroke="#a78bfa"/><path d="M110 60L170 4" stroke="#5eead4"/><path d="M110 60L206 28" stroke="#f472b6"/>
+              <path d="M110 60L10 70" stroke="#a78bfa"/><path d="M110 60L212 82" stroke="#38bdf8"/><path d="M110 60L40 116" stroke="#5eead4"/><path d="M110 60L180 116" stroke="#f472b6"/>
+            </g>
+            <path d="M60 112c30-26 60-12 100-44" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+            <circle cx="110" cy="60" r="16" fill="#5eead4" opacity=".16"/><circle cx="110" cy="60" r="4" fill="#fff"/>
+          </svg>
+          <span class="num">3</span><h3>Time Warp</h3>
+          <p>3D sinematik. Terbang mengikuti rutemu; jam melesat saat kamu berhenti, siang dan malam berganti.</p>
+        </button>
+      </div>
+
+      <div class="menu-foot">
+        <button class="link" id="btnBasemap">Peta: Satelit</button>
+        <span class="sep">·</span>
+        <button class="link" id="btnLoad">Muat Timeline.json lain</button>
+        <span class="sep">·</span>
+        <span id="dataNote">data bawaan</span>
+      </div>
+    </div>
+    <div id="dropHint"><div>Lepas file <b>Timeline.json</b> di sini</div></div>
+  </section>
+
+  <section id="finish" class="overlay soft hidden">
+    <div class="finish-card">
+      <div class="kicker">Perjalanan selesai</div>
+      <div class="big" id="finishBig"></div>
+      <div class="grid" id="finishGrid"></div>
+      <div class="btns">
+        <button class="primary" id="btnReplay">Ulangi</button>
+        <button class="ghost" id="btnToMenu">Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="loading" class="loading"><div class="spin"></div><div id="loadingText">Memuat…</div></div>
+  <div id="toast" role="status"></div>
+  <input type="file" id="fileInput" accept=".json,application/json" hidden>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
