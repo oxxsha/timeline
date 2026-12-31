@@ -1,6 +1,10 @@
 // Mesin peta tile mini (tanpa library): sumber tile, cache, penggambaran canvas 2D, dan unduh gambar untuk tekstur 3D.
 import { clamp } from './util.js';
 
+// API key CARTO Basemaps (gratis, dari carto.com/basemaps/apikey). Sejak 25 Sep 2026 tile raster tanpa key tidak ditampilkan.
+// Key ini terlihat di kode browser, jadi batasi di dashboard.basemaps.carto.com agar hanya jalan di domain Vercel-mu.
+const CARTO_KEY = 'cb1_5yha_1_baf3a8fed66b781020914c49';
+
 export const SOURCES = {
   // Sentinel-2 cloudless 2024 (dipakai di video referensi) - lisensi CC BY-NC-SA 4.0, non-komersial
   eox: {
@@ -14,12 +18,12 @@ export const SOURCES = {
     attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
   },
   cartoDark: {
-    url: 'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',
+    url: `https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
     subs: 'abcd', retina: true, maxZoom: 19,
     attribution: '© OpenStreetMap contributors © CARTO',
   },
   cartoLabels: {
-    url: 'https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png',
+    url: `https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
     subs: 'abcd', retina: true, maxZoom: 19,
     attribution: 'Label © OpenStreetMap contributors © CARTO',
   },
