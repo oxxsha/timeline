@@ -4,6 +4,7 @@ import { parseTimeline } from './parse-timeline.js';
 import { buildModel } from './model.js';
 import { TileLayer, SOURCES } from './tiles.js';
 import { Mode1 } from './mode1.js';
+import { recordingSupported, createRecorder } from './recorder.js';
 
 const el = {
   map2d: $('#map2d'), map3d: $('#map3d'),
@@ -11,7 +12,7 @@ const el = {
   controls: $('#controls'), scrub: $('#scrub'), btnPlay: $('#btnPlay'), btnSpeed: $('#btnSpeed'),
   btnClose: $('#btnClose'), btnRecenter: $('#btnRecenter'), modeSwitch: $('#modeSwitch'),
   menu: $('#menu'), menuLead: $('#menuLead'), menuChips: $('#menuChips'), cards: $('#cards'), emptyBox: $('#emptyBox'),
-  dataNote: $('#dataNote'), btnBasemap: $('#btnBasemap'), btnCam: $('#btnCam'), btnLoad: $('#btnLoad'), btnPick: $('#btnPick'),
+  dataNote: $('#dataNote'), btnBasemap: $('#btnBasemap'), btnCam: $('#btnCam'), btnLoad: $('#btnLoad'), btnRecord: $('#btnRecord'), btnRecordMenu: $('#btnRecordMenu'), btnPick: $('#btnPick'),
   finish: $('#finish'), finishBig: $('#finishBig'), finishGrid: $('#finishGrid'), btnReplay: $('#btnReplay'), btnToMenu: $('#btnToMenu'),
   loading: $('#loading'), loadingText: $('#loadingText'), toast: $('#toast'), attrib: $('#attrib'), fileInput: $('#fileInput'),
 };
@@ -24,6 +25,7 @@ export const app = {
 };
 
 const SPEEDS = [1, 2, 4, 8, 0.5];
+let rec = null;
 const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="5" y="3.5" width="5" height="17" rx="1.3"/><rect x="14" y="3.5" width="5" height="17" rx="1.3"/></svg>';
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 4.2v15.6a.9.9 0 0 0 1.4.8l12-7.8a.9.9 0 0 0 0-1.6l-12-7.8A.9.9 0 0 0 7 4.2z"/></svg>';
 
@@ -215,9 +217,44 @@ function setPlaying(v) {
   el.btnPlay.setAttribute('aria-label', v ? 'Jeda' : 'Putar');
 }
 
+// ---------- rekam video ----------
+async function recordRun() {
+  if (!app.model) return;
+  if (!recordingSupported()) { toast('Browser ini belum mendukung rekam video. Coba Chrome terbaru.', 6000); return; }
+  const id = app.cur || 1;
+  app.attract = false;
+  if (!(await activate(id, { restart: true }))) { app.attract = true; return; }
+  const source = id === 1 ? el.map2d : app.host.renderer.domElement;
+  try {
+    rec = createRecorder({
+      source,
+      getHud: () => app.modes[app.cur].hud(),
+      getAttribution: () => el.attrib.textContent,
+      onDone: (blob, ext) => { rec = null; showVideo(blob, ext); },
+      onFail: (e) => { rec = null; toast('Rekam gagal: ' + (e && e.message ? e.message : e), 6000); },
+    });
+  } catch (e) { toast('Rekam gagal: ' + e.message, 6000); app.attract = true; return; }
+  closeMenu();
+  setPlaying(true);
+  toast(`Merekam dengan kecepatan ${app.speed < 1 ? '0,5' : app.speed}×. Ketuk ✕ untuk batal.`, 4000);
+}
+
+function showVideo(blob, ext) {
+  const url = URL.createObjectURL(blob);
+  const box = document.createElement('section');
+  box.className = 'overlay soft';
+  box.innerHTML = `<div class="finish-card"><div class="kicker">Video siap</div>
+    <video src="${url}" controls playsinline style="width:100%;max-height:50vh;margin:12px 0;border-radius:14px;background:#000"></video>
+    <div class="btns"><a class="primary" download="time-traveler.${ext}" href="${url}" style="text-decoration:none;display:grid;place-items:center;padding:0 18px">Simpan video</a>
+    <button class="ghost" type="button">Tutup</button></div></div>`;
+  box.querySelector('button').addEventListener('click', () => { box.remove(); URL.revokeObjectURL(url); el.finish.classList.remove('hidden'); });
+  document.body.appendChild(box);
+}
+
 function onFinish() {
   app.finished = true;
   setPlaying(false);
+  if (rec) { const r = rec; setTimeout(() => r.stop(), 1200); return; }
   const st = app.model.stats;
   el.finishBig.textContent = group(st.totalKm) + ' km';
   el.finishGrid.innerHTML = '';
@@ -245,6 +282,8 @@ function frame(now) {
     fin = mode.update(dt * app.speed);
   }
   mode.render(dt);
+  if (rec && app.menuOpen) { rec.cancel(); rec = null; }
+  else if (rec) rec.frame();
   if (fin && !app.finished) onFinish();
 
   if (!app.menuOpen) {
@@ -308,6 +347,8 @@ function bind() {
     el.btnCam.textContent = 'Kamera: ' + (app.camMode === 'follow' ? 'Ikuti' : 'Semua rute');
     if (app.modes[1]) { app.modes[1].snap = true; if (app.modes[1].manual) app.modes[1].recenter(); }
   });
+  el.btnRecord.addEventListener('click', recordRun);
+  el.btnRecordMenu.addEventListener('click', recordRun);
   el.btnLoad.addEventListener('click', () => el.fileInput.click());
   el.btnPick.addEventListener('click', () => el.fileInput.click());
   el.fileInput.addEventListener('change', () => { if (el.fileInput.files[0]) loadFile(el.fileInput.files[0]); el.fileInput.value = ''; });
