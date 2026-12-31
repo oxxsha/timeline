@@ -1,0 +1,16 @@
+{
+  "name": "time-traveler",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Time Traveler: replay Google Maps Timeline in 2D and 3D (three.js)",
+  "scripts": {
+    "data": "node scripts/build-data.mjs",
+    "geocode": "node scripts/geocode.mjs",
+    "dev": "node scripts/serve.mjs",
+    "build": "node scripts/vendor-three.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  }
+}
