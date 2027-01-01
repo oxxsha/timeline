@@ -135,3 +135,17 @@ body.dragging #dropHint { display: grid; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 @media (prefers-reduced-motion: reduce) { .card, .primary, .round { transition: none; } .finish-card { animation: none; } }
+
+/* ---------- liquid glass ---------- */
+.round, .pill, .glass {
+  background: linear-gradient(145deg, rgba(255,255,255,.22), rgba(255,255,255,.05) 45%, rgba(255,255,255,.12)) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(190%) brightness(1.08);
+  backdrop-filter: blur(16px) saturate(190%) brightness(1.08);
+  border: 1px solid rgba(255,255,255,.22);
+  box-shadow: inset 1px 1px 1px rgba(255,255,255,.45), inset -1px -1px 1px rgba(255,255,255,.14), 0 8px 24px rgba(0,0,0,.35);
+  color: #fff;
+}
+.round:active, .glass button:active { transform: scale(.92); }
+.glass button { border-radius: 16px; font-weight: 600; }
+.card[data-mode="2"], .card[data-mode="3"] { display: none; }
+#attrib { bottom: calc(env(safe-area-inset-bottom, 0px) + 134px) !important; font-size: 9px !important; }
