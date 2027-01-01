@@ -5,25 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#05070d">
+  <meta name="theme-color" content="#020610">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Time Traveler</title>
-  <meta name="description" content="Putar ulang perjalananmu dari Google Maps Timeline dalam 2D dan 3D.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2305070d'/%3E%3Cpath d='M6 22c5-12 9 4 13-6s5-4 7-8' fill='none' stroke='%235eead4' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <meta name="description" content="Putar ulang perjalananmu dari Google Maps Timeline jadi video peta sinematik.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23020610'/%3E%3Cpath d='M6 22c5-12 9 4 13-6s5-4 7-8' fill='none' stroke='%2364d2ff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#05070d">
-<link rel="apple-touch-icon" href="icon-192.png">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
+  <svg id="lensDefs" width="0" height="0" aria-hidden="true" style="position:absolute"></svg>
+
   <div id="stage">
-    <canvas id="map2d"></canvas>
+    <canvas id="cine"></canvas>
+    <canvas id="map2d" class="hidden"></canvas>
     <div id="map3d" class="hidden"></div>
-    <div class="shade top"></div>
-    <div class="shade bottom"></div>
+    <div class="shade hidden" id="shade"></div>
   </div>
 
   <header id="hud" class="hidden" aria-live="off">
@@ -32,141 +35,148 @@
   </header>
   <div id="nowtag" class="hidden"></div>
 
-  <button id="btnWarna" class="round hidden" aria-label="Warna garis" style="position:fixed;left:14px;top:calc(env(safe-area-inset-top,0px) + 18px);z-index:6">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/></svg>
-  </button>
-  <div id="panelWarna" class="glass hidden" style="position:fixed;left:14px;top:calc(env(safe-area-inset-top,0px) + 80px);z-index:7;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:rgba(12,15,24,.92);color:#fff">
-    <label for="warna">Warna garis</label>
-    <select id="warna" style="padding:8px;border-radius:10px;background:#101826;color:#fff">
-      <option value="pelangi">Warna-warni</option><option value="satu">Satu warna</option>
-      <option value="rgb">RGB berjalan</option><option value="waktu">Gradasi waktu</option>
-    </select>
-    <input type="color" id="warnaSatu" aria-label="Pilih satu warna" style="width:100%;height:36px">
-  </div>
-  <button id="btnRecenter" class="round small hidden" aria-label="Pusatkan peta" title="Pusatkan peta">
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
-  </button>
-
-  <div id="controls" class="hidden">
-    <div class="scrub"><input id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Linimasa"></div>
-    <div class="row">
-      <button id="btnClose" class="round" aria-label="Kembali ke menu" title="Menu (Esc)">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-      <button id="btnTitik" class="round" aria-label="Peta dan kamera" style="font-size:26px">⋮</button>
-      <div id="modeSwitch" style="display:none" class="seg" role="group" aria-label="Mode tampilan">
-        <button data-mode="1" class="on" title="Mode 1 · Replay (tombol 1)"><b>1</b><span>Replay</span></button>
-        <button data-mode="2" title="Mode 2 · Space-Time Cube (tombol 2)"><b>2</b><span>Cube</span></button>
-        <button data-mode="3" title="Mode 3 · Time Warp (tombol 3)"><b>3</b><span>Warp</span></button>
-      </div>
-      <div class="pill">
-        <button id="btnPlay" aria-label="Jeda" title="Putar / jeda (Spasi)"></button>
-        <i></i>
-        <button id="btnSpeed" aria-label="Kecepatan" title="Kecepatan">1×</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="panelTitik" class="glass hidden" style="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 186px);z-index:8;display:flex;flex-direction:column;padding:8px;border-radius:24px;min-width:230px">
-    <button id="optPeta" style="padding:14px"></button>
-    <button id="optKamera" style="padding:14px"></button>
-  </div>
-
-  <div id="attrib"></div>
-
-  <section id="menu" class="overlay">
-    <div class="menu-inner">
-      <div class="brand"><span class="dot"></span>TIME TRAVELER</div>
-      <h1>Putar ulang <em>setiap perjalananmu.</em></h1>
-      <p class="lead" id="menuLead">Memuat data…</p>
-      <div class="chips" id="menuChips"></div>
-
-      <div class="empty hidden" id="emptyBox">
-        <strong>Belum ada data.</strong>
-        <span>Seret file <code>Timeline.json</code> ke halaman ini, atau pilih dari perangkatmu. File diproses di browser dan tidak diunggah ke mana pun.</span>
-        <button class="primary" id="btnPick">Pilih file Timeline.json</button>
-        <button class="ghost" id="btnContoh">Lihat contoh</button>
-        <details style="text-align:left">
-          <summary>Cara ambil Timeline.json</summary>
-          <p><b>Android:</b> Pengaturan HP → Lokasi → Layanan lokasi → Linimasa → Ekspor data Linimasa → Lanjutkan → Simpan.</p>
-          <p><b>iPhone:</b> Google Maps → foto profil → Setelan → Konten pribadi → Ekspor data Linimasa, lalu simpan ke Files.</p>
-          <p>Nama menu bisa sedikit beda tergantung HP dan versi. Setelah itu kembali ke sini dan pilih filenya.</p>
-        </details>
-      </div>
-
-      <div class="cards" id="cards">
-        <button class="card" data-mode="1">
-          <svg class="thumb" viewBox="0 0 220 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16251f"/><stop offset="1" stop-color="#0a1016"/></linearGradient></defs>
-            <rect width="220" height="120" fill="url(#g1)"/>
-            <path d="M20 96c30-8 40-46 70-40s30 30 60 8 34-40 52-44" fill="none" stroke="#38e8c8" stroke-width="3" stroke-linecap="round"/>
-            <path d="M14 70c36 4 60-30 92-18s40 34 100 14" fill="none" stroke="#f472b6" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>
-            <path d="M30 30c30 20 60 8 80 30s50 6 84 18" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>
-            <circle cx="198" cy="20" r="4.5" fill="#fff"/><rect x="140" y="30" width="42" height="16" rx="6" fill="#08101a" stroke="#5eead4"/>
-          </svg>
-          <span class="num">1</span><h3>Replay</h3>
-          <p>Rekaman peta satelit. Jejak neon tergambar satu per satu, odometer kilometer berputar.</p>
-        </button>
-        <button class="card" data-mode="2">
-          <svg class="thumb" viewBox="0 0 220 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <rect width="220" height="120" fill="#070b16"/>
-            <polygon points="30,98 110,112 192,92 112,78" fill="#12203a" stroke="#2a4f86" stroke-width="1"/>
-            <g stroke-linecap="round" fill="none">
-              <path d="M70 94V30" stroke="#38bdf8" stroke-width="5" opacity=".5"/><path d="M150 90V18" stroke="#fbbf24" stroke-width="5" opacity=".5"/>
-              <path d="M70 80C90 78 120 84 150 76M70 62C95 60 118 66 150 58M70 44C92 42 120 48 150 40M70 30C100 28 120 30 150 24" stroke="#f472b6" stroke-width="2.4"/>
-            </g>
-            <ellipse cx="110" cy="52" rx="62" ry="11" fill="none" stroke="#5eead4" stroke-width="1.2" opacity=".7"/>
-          </svg>
-          <span class="num">2</span><h3>Space-Time Cube</h3>
-          <p>3D. Peta jadi lantai, waktu jadi tinggi. Putar dan jelajahi berminggu-minggu dalam satu pandangan.</p>
-        </button>
-        <button class="card" data-mode="3">
-          <svg class="thumb" viewBox="0 0 220 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <rect width="220" height="120" fill="#04050c"/>
-            <g stroke-linecap="round" stroke-width="1.6">
-              <path d="M110 60L20 14" stroke="#38bdf8"/><path d="M110 60L60 6" stroke="#a78bfa"/><path d="M110 60L170 4" stroke="#5eead4"/><path d="M110 60L206 28" stroke="#f472b6"/>
-              <path d="M110 60L10 70" stroke="#a78bfa"/><path d="M110 60L212 82" stroke="#38bdf8"/><path d="M110 60L40 116" stroke="#5eead4"/><path d="M110 60L180 116" stroke="#f472b6"/>
-            </g>
-            <path d="M60 112c30-26 60-12 100-44" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
-            <circle cx="110" cy="60" r="16" fill="#5eead4" opacity=".16"/><circle cx="110" cy="60" r="4" fill="#fff"/>
-          </svg>
-          <span class="num">3</span><h3>Time Warp</h3>
-          <p>3D sinematik. Terbang mengikuti rutemu; jam melesat saat kamu berhenti, siang dan malam berganti.</p>
+  <!-- ===== beranda ===== -->
+  <section id="menu">
+    <nav class="nav">
+      <div class="brand"><i></i>Time Traveler</div>
+      <div class="nav-right">
+        <button class="glass capsule lens" data-open="tutorial">Tutorial</button>
+        <button class="glass icon lens" data-open="settings" aria-label="Pengaturan">
+          <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
         </button>
       </div>
+    </nav>
 
-      <div style="display:flex;justify-content:center;margin:4px 0 14px">
-        <button class="ghost" id="btnRecordMenu" style="padding:12px 22px;border-radius:999px">⬇ Unduh video</button>
+    <div class="home glass">
+      <h1>Putar ulang perjalananmu.</h1>
+      <p class="lead" id="menuLead">Memuat…</p>
+
+      <div id="dataBox" class="hidden">
+        <div class="stats" id="menuChips"></div>
+        <button class="btn primary" id="btnCine"><svg viewBox="0 0 24 24" class="fill"><path d="M8 5v14l11-7z"/></svg>Putar sinematik</button>
+        <div class="duo">
+          <button class="btn" id="btnExplore">Jelajahi peta</button>
+          <button class="btn" id="btnRecordMenu">Unduh video</button>
+        </div>
       </div>
 
-<div class="menu-foot">
-        <button class="link" id="btnBasemap">Peta: Satelit</button>
-        <span class="sep">·</span>
-        <button class="link" id="btnCam">Kamera: Semua rute</button>
-        <span class="sep">·</span>
-        <button class="link" id="btnLoad">Muat Timeline.json lain</button>
-        <span class="sep">·</span>
+      <div id="emptyBox" class="hidden">
+        <button class="btn primary" id="btnPick">Pilih file Timeline</button>
+        <div class="duo">
+          <button class="btn" data-open="tutorial">Cara ambil filenya</button>
+          <button class="btn" id="btnContoh">Lihat contoh</button>
+        </div>
+        <p class="hint">Filenya dibaca di perangkatmu, tidak diunggah ke server web ini.</p>
+      </div>
+
+      <footer class="foot">
+        <button class="link" id="btnLoad">Ganti file</button>
         <a class="link" href="privasi.html">Privasi</a>
-        <span class="sep">·</span>
-        <span id="dataNote">data bawaan</span>
-      </div>
+        <span id="dataNote"></span>
+      </footer>
+      <p class="hint hidden" id="areaNote"></p>
     </div>
-    <div id="dropHint"><div>Lepas file <b>Timeline.json</b> di sini</div></div>
+    <div id="dropHint"><div>Lepas file <b>Timeline</b> di sini</div></div>
   </section>
 
-  <button class="round hidden" id="btnDownload" aria-label="Unduh video" style="position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 18px);z-index:6">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
+  <!-- ===== pemutar ===== -->
+  <div id="topbar" class="chrome hidden">
+    <button class="glass icon lens" id="btnClose" aria-label="Kembali ke beranda" title="Beranda (Esc)">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="seg glass lens" id="modeSwitch" role="group" aria-label="Mode tampilan">
+      <span class="thumb"></span>
+      <button data-v="c">Sinematik</button>
+      <button data-v="1">Jelajah</button>
+    </div>
+    <button class="glass icon lens" data-open="settings" aria-label="Pengaturan">
+      <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+    </button>
+  </div>
+
+  <button id="btnRecenter" class="glass icon lens hidden" aria-label="Pusatkan peta" title="Pusatkan peta">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
   </button>
 
-  <section id="finish" class="overlay soft hidden">
-    <div class="finish-card">
-      <div class="kicker">Perjalanan selesai</div>
-      <div class="big" id="finishBig"></div>
-      <div class="grid" id="finishGrid"></div>
+  <div id="controls" class="chrome hidden">
+    <div class="player glass lens">
+      <button id="btnPlay" aria-label="Jeda" title="Putar / jeda (Spasi)"></button>
+      <input id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Linimasa">
+      <button id="btnSpeed" aria-label="Kecepatan" title="Kecepatan">1×</button>
+      <button id="btnDownload" aria-label="Unduh video" title="Unduh video">
+        <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.500-4.500M12 15l4.500-4.500M5 20h14"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="attrib" class="hidden"></div>
+
+  <!-- ===== lembar: pengaturan ===== -->
+  <div id="backdrop" class="hidden"></div>
+  <section id="settings" class="drawer glass hidden" role="dialog" aria-label="Pengaturan">
+    <div class="drawer-head"><h2>Pengaturan</h2><button class="x" data-close aria-label="Tutup">✕</button></div>
+    <div class="seg" id="segTab">
+      <span class="thumb"></span>
+      <button data-v="tampilan">Tampilan</button><button data-v="video">Video</button><button data-v="filter">Filter</button>
+    </div>
+    <div class="drawer-body">
+      <div data-page="tampilan">
+        <label>Peta</label>
+        <div class="seg" id="segPeta"><span class="thumb"></span><button data-v="sat">Satelit HD</button><button data-v="dark">Gelap</button><button data-v="none">Polos</button></div>
+        <label>Warna garis</label>
+        <div class="seg" id="segWarna"><span class="thumb"></span><button data-v="pelangi">Warni</button><button data-v="satu">Satu</button><button data-v="rgb">RGB</button><button data-v="waktu">Waktu</button></div>
+        <div class="field" id="boxWarna"><span>Pilih warna</span><input type="color" id="warnaSatu"></div>
+        <label>Pembuka bola bumi</label>
+        <div class="seg" id="segGlobe"><span class="thumb"></span><button data-v="nyala">Nyala</button><button data-v="mati">Mati</button></div>
+        <label>Kamera mode Jelajah</label>
+        <div class="seg" id="segKamera"><span class="thumb"></span><button data-v="all">Semua rute</button><button data-v="follow">Ikuti</button></div>
+        <label>Kendaraan mode Jelajah</label>
+        <div class="seg" id="segKendaraan"><span class="thumb"></span><button data-v="motor">Motor</button><button data-v="mobil">Mobil</button></div>
+        <label>Nama daerah dari OpenStreetMap</label>
+        <div class="seg" id="segDaerah"><span class="thumb"></span><button data-v="nyala">Nyala</button><button data-v="mati">Mati</button></div>
+        <p class="hint">Saat nyala, titik rutemu dikirim ke nominatim.openstreetmap.org untuk dicari nama daerahnya.</p>
+        <button class="btn danger" id="btnHapus">Hapus data tersimpan</button>
+      </div>
+      <div data-page="video">
+        <div class="field"><span>Judul</span><input id="judul" placeholder="Judul perjalanan" maxlength="40"></div>
+        <label>Ukuran</label>
+        <div class="seg" id="segRasio"><span class="thumb"></span><button data-v="layar">Layar</button><button data-v="9:16">9:16</button><button data-v="1:1">1:1</button></div>
+        <label>Durasi</label>
+        <div class="seg" id="segDurasi"><span class="thumb"></span><button data-v="0">Otomatis</button><button data-v="15">15 dtk</button><button data-v="30">30 dtk</button><button data-v="60">60 dtk</button></div>
+        <div class="field"><span>Foto</span><input type="file" id="foto" accept="image/*" multiple></div>
+        <div class="field"><span>Musik</span><input type="file" id="musik" accept="audio/*"></div>
+        <p class="hint">Foto muncul sesuai waktu pengambilannya. Musik masuk ke video yang diunduh.</p>
+        <button class="btn primary" id="btnRecord">Unduh video</button>
+      </div>
+      <div data-page="filter">
+        <div class="field"><span>Dari</span><input type="date" id="dari"></div>
+        <div class="field"><span>Sampai</span><input type="date" id="sampai"></div>
+        <button class="btn primary" id="btnSaring">Terapkan tanggal</button>
+        <button class="btn" id="btnSemua">Tampilkan semua</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== lembar: tutorial ===== -->
+  <section id="tutorial" class="drawer glass hidden" role="dialog" aria-label="Tutorial ambil Linimasa">
+    <div class="drawer-head"><h2>Ambil file Linimasa</h2><button class="x" data-close aria-label="Tutup">✕</button></div>
+    <div class="seg" id="segOs"><span class="thumb"></span><button data-v="android">Android</button><button data-v="iphone">iPhone</button></div>
+    <div class="drawer-body">
+      <div id="steps"></div>
+      <button class="btn primary" id="btnPickTut">Pilih file</button>
+      <details><summary>Menu ekspornya tidak ada</summary><p>Perbarui Google Maps dan Layanan Google Play, lalu pastikan Linimasa sudah aktif. Di Android, coba ketik “Linimasa” di kolom cari Setelan.</p></details>
+      <details><summary>File kosong atau cuma sedikit</summary><p>Linimasa kini disimpan di HP. Yang bisa diekspor hanya riwayat yang masih ada di perangkat itu. Kalau baru ganti HP, pulihkan dulu cadangan Linimasa dari Google Maps.</p></details>
+      <details><summary>Mau diputar di laptop</summary><p>Kirim file lewat AirDrop, Quick Share, atau kabel. File ini berisi lokasi rumahmu, jadi jangan dikirim ke grup atau orang lain.</p></details>
+    </div>
+  </section>
+
+  <section id="finish" class="hidden">
+    <div class="finish-card glass">
+      <div id="finishStats"><div class="big" id="finishBig"></div><div class="grid" id="finishGrid"></div></div>
       <div class="btns">
-        <button class="primary" id="btnReplay">Ulangi</button>
-        <button class="ghost" id="btnRecord">Unduh video</button>
-        <button class="ghost" id="btnToMenu">Menu</button>
+        <button class="btn primary" id="btnReplay">Ulangi</button>
+        <button class="btn" id="btnFinishDl">Unduh video</button>
+        <button class="btn" id="btnToMenu">Beranda</button>
       </div>
     </div>
   </section>
