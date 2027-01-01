@@ -1,9 +1,4 @@
-// Rekam canvas aktif + HUD (km, tempat, bulan) + atribusi peta menjadi video lewat MediaRecorder. Tanpa library.
-const TYPES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
-
-export const recordingSupported = () =>
-  typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
-
+// Gambar satu frame video: canvas sumber + HUD (km, tempat, bulan) + atribusi peta. Dipakai perekam real-time dan ekspor cepat.
 function wrap(ctx, text, maxW) {
   const lines = []; let line = '';
   for (const w of text.split(' ')) {
@@ -14,14 +9,38 @@ function wrap(ctx, text, maxW) {
   return lines;
 }
 
+export function paintFrame(ctx, source, W, H, h = {}, attribution = '') {
+  const u = W / 412; // skala teks relatif lebar layar
+  ctx.drawImage(source, 0, 0, W, H);
+  ctx.textAlign = 'center';
+  ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 8 * u;
+  ctx.fillStyle = '#fff';
+  ctx.font = `700 ${46 * u}px Poppins, system-ui, sans-serif`;
+  ctx.fillText(h.title || '', W / 2, H * 0.115);
+  ctx.font = `500 ${15 * u}px Poppins, system-ui, sans-serif`;
+  ctx.fillText(h.sub || '', W / 2, H * 0.115 + 28 * u);
+  ctx.font = `400 ${8.5 * u}px Poppins, system-ui, sans-serif`;
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  const lines = wrap(ctx, attribution, W - 24 * u);
+  lines.forEach((l, i) => ctx.fillText(l, W / 2, H - 10 * u - (lines.length - 1 - i) * 11 * u));
+  ctx.shadowBlur = 0;
+}
+
+// ---------- cadangan: rekam real-time lewat MediaRecorder (jika WebCodecs tidak ada) ----------
+// webm VP8 paling andal di Chrome; sengaja tanpa kode codec H.264 berlevel karena bisa menghasilkan file rusak di resolusi tinggi.
+const TYPES = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm', 'video/mp4'];
+
+export const recordingSupported = () =>
+  typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
+
 export function createRecorder({ source, getHud, getAttribution, onDone, onFail }) {
   const type = TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || '';
-  const W = Math.floor(Math.min(source.width, 1080) / 2) * 2;
+  const W = Math.floor(Math.min(source.width, 720) / 2) * 2;
   const H = Math.floor((W * source.height) / source.width / 2) * 2;
   const out = document.createElement('canvas');
   out.width = W; out.height = H;
   const ctx = out.getContext('2d');
-  const mr = new MediaRecorder(out.captureStream(30), { mimeType: type || undefined, videoBitsPerSecond: 8e6 });
+  const mr = new MediaRecorder(out.captureStream(30), { mimeType: type || undefined, videoBitsPerSecond: 5e6 });
   const chunks = [];
   let cancelled = false;
   mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
@@ -29,28 +48,13 @@ export function createRecorder({ source, getHud, getAttribution, onDone, onFail 
   mr.onstop = () => {
     if (cancelled) return;
     const mime = mr.mimeType || type || 'video/webm';
-    onDone(new Blob(chunks, { type: mime }), mime.includes('mp4') ? 'mp4' : 'webm');
+    const blob = new Blob(chunks, { type: mime });
+    if (blob.size < 5000) return onFail(new Error('hasil rekaman kosong'));
+    onDone(blob, mime.includes('mp4') ? 'mp4' : 'webm');
   };
   mr.start(500);
-
-  const u = W / 412; // skala teks relatif lebar layar
   return {
-    frame() {
-      ctx.drawImage(source, 0, 0, W, H);
-      const h = getHud() || {};
-      ctx.textAlign = 'center';
-      ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 8 * u;
-      ctx.fillStyle = '#fff';
-      ctx.font = `700 ${46 * u}px Poppins, system-ui, sans-serif`;
-      ctx.fillText(h.title || '', W / 2, H * 0.115);
-      ctx.font = `500 ${15 * u}px Poppins, system-ui, sans-serif`;
-      ctx.fillText(h.sub || '', W / 2, H * 0.115 + 28 * u);
-      ctx.font = `400 ${8.5 * u}px Poppins, system-ui, sans-serif`;
-      ctx.fillStyle = 'rgba(255,255,255,0.8)';
-      const lines = wrap(ctx, getAttribution() || '', W - 24 * u);
-      lines.forEach((l, i) => ctx.fillText(l, W / 2, H - 10 * u - (lines.length - 1 - i) * 11 * u));
-      ctx.shadowBlur = 0;
-    },
+    frame() { paintFrame(ctx, source, W, H, getHud(), getAttribution()); },
     stop() { if (mr.state !== 'inactive') mr.stop(); },
     cancel() { cancelled = true; if (mr.state !== 'inactive') mr.stop(); },
   };
