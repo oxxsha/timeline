@@ -11,21 +11,25 @@ export const SOURCES = {
     url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg',
     maxZoom: 14,
     attribution: 'Sentinel-2 cloudless – https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024) · CC BY-NC-SA 4.0',
+    credit: 'Sentinel-2 © EOX',
   },
   esri: {
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     maxZoom: 17,
     attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+    credit: '© Esri',
   },
   cartoDark: {
     url: `https://{s}.basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
     subs: 'abcd', retina: true, maxZoom: 19,
     attribution: '© OpenStreetMap contributors © CARTO',
+    credit: '© OpenStreetMap © CARTO',
   },
   cartoLabels: {
     url: `https://{s}.basemaps.cartocdn.com/rastertiles/dark_only_labels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
     subs: 'abcd', retina: true, maxZoom: 19,
     attribution: 'Label © OpenStreetMap contributors © CARTO',
+    credit: '© OpenStreetMap © CARTO',
   },
 };
 
