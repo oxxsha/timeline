@@ -29,8 +29,10 @@
   </header>
   <div id="nowtag" class="hidden"></div>
 
-  <button id="btnWarna" class="round small hidden" aria-label="Pilih warna garis" title="Warna garis" style="position:fixed;left:16px;top:50%;z-index:6;font-size:22px">🎨</button>
-  <div id="panelWarna" class="hidden" style="position:fixed;left:76px;top:50%;z-index:7;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:rgba(12,15,24,.92);color:#fff">
+  <button id="btnWarna" class="round hidden" aria-label="Warna garis" style="position:fixed;left:14px;top:calc(env(safe-area-inset-top,0px) + 18px);z-index:6">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/></svg>
+  </button>
+  <div id="panelWarna" class="glass hidden" style="position:fixed;left:14px;top:calc(env(safe-area-inset-top,0px) + 80px);z-index:7;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:rgba(12,15,24,.92);color:#fff">
     <label for="warna">Warna garis</label>
     <select id="warna" style="padding:8px;border-radius:10px;background:#101826;color:#fff">
       <option value="pelangi">Warna-warni</option><option value="satu">Satu warna</option>
@@ -48,7 +50,8 @@
       <button id="btnClose" class="round" aria-label="Kembali ke menu" title="Menu (Esc)">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
-      <div id="modeSwitch" class="seg" role="group" aria-label="Mode tampilan">
+      <button id="btnTitik" class="round" aria-label="Peta dan kamera" style="font-size:26px">⋮</button>
+      <div id="modeSwitch" style="display:none" class="seg" role="group" aria-label="Mode tampilan">
         <button data-mode="1" class="on" title="Mode 1 · Replay (tombol 1)"><b>1</b><span>Replay</span></button>
         <button data-mode="2" title="Mode 2 · Space-Time Cube (tombol 2)"><b>2</b><span>Cube</span></button>
         <button data-mode="3" title="Mode 3 · Time Warp (tombol 3)"><b>3</b><span>Warp</span></button>
@@ -59,6 +62,11 @@
         <button id="btnSpeed" aria-label="Kecepatan" title="Kecepatan">1×</button>
       </div>
     </div>
+  </div>
+
+  <div id="panelTitik" class="glass hidden" style="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 186px);z-index:8;display:flex;flex-direction:column;padding:8px;border-radius:24px;min-width:230px">
+    <button id="optPeta" style="padding:14px"></button>
+    <button id="optKamera" style="padding:14px"></button>
   </div>
 
   <div id="attrib"></div>
