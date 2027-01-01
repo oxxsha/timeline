@@ -1,7 +1,7 @@
 // Mengubah dataset ringkas -> model siap render: jalur dihaluskan (Catmull-Rom centripetal),
 // diproyeksikan ke koordinat Mercator ternormalisasi, plus fungsi pencarian posisi menurut waktu.
 import { lngToX, latToY, EARTH_KM, tripRgb, clamp, smoothstep, localDayKey } from './util.js';
-import { CITIES } from './cities.js';
+import { CITIES, passedCities } from './cities.js';
 
 const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
 
@@ -150,8 +150,6 @@ export function buildModel(ds) {
 
   // nama tempat: Rumah/Kantor + (opsional) hasil geocode di ds.names = [[lat,lng,"nama"],...]
   const named = [];
-  if (home) named.push({ x: home.x, y: home.y, name: 'Rumah', r: 1.6 });
-  if (work) named.push({ x: work.x, y: work.y, name: 'Kantor', r: 1.6 });
   for (const n of ds.names || []) named.push({ x: lngToX(n[1]), y: latToY(n[0]), name: n[2], r: 4 });
   for (const c of CITIES) named.push({ ...c, r: 6 });
   const nameAt = (x, y) => {
@@ -160,6 +158,9 @@ export function buildModel(ds) {
       const d = Math.hypot(n.x - x, n.y - y) * K;
       if (d < n.r && d < bd) { bd = d; best = n.name; }
     }
+    if (best) return best;
+    let bk = 5;
+    for (const n of passedCities(api)) { const d = Math.hypot(n.x - x, n.y - y) * K; if (d < bk) { bk = d; best = n.name; } }
     return best;
   };
 
@@ -206,5 +207,6 @@ export function buildModel(ds) {
     avgKm: trips.length ? totalKm / trips.length : 0,
   };
 
-  return { ds, tz, K, lat0, t0, t1, trips, places, visits, home, work, bounds, cumBounds, totalKm, stats, locateAt, kmAt, nameAt, kmToUnits };
+  const api = { ds, tz, K, lat0, t0, t1, trips, places, visits, home, work, bounds, cumBounds, totalKm, stats, locateAt, kmAt, nameAt, kmToUnits };
+  return api;
 }

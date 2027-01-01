@@ -154,14 +154,19 @@ export function labelSprite(THREE, text, { color = '#ffffff', height = 1, opacit
 }
 
 export function citySprites(THREE, scene, model, F, height) {
-  const list = passedCities(model).map((c) => {
-    const s = labelSprite(THREE, c.name, { height });
-    s.position.set(F.wx(c.x), height * 0.7, F.wz(c.y));
-    s.material.depthTest = false; s.renderOrder = 5;
-    scene.add(s);
-    return { s, T: c.T };
-  });
-  return (T) => { for (const c of list) c.s.visible = c.T <= T; };
+  const made = [];
+  return (T) => {
+    const list = passedCities(model);
+    while (made.length < list.length) {
+      const c = list[made.length];
+      const s = labelSprite(THREE, c.name, { height });
+      s.position.set(F.wx(c.x), height * 0.7, F.wz(c.y));
+      s.material.depthTest = false; s.renderOrder = 5;
+      scene.add(s);
+      made.push({ s, T: c.T });
+    }
+    for (const c of made) c.s.visible = c.T <= T;
+  };
 }
 
 // ---------- kontrol orbit ringan (seret = putar, roda/cubit = zoom) ----------

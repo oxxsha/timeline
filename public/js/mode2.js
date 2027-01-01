@@ -113,9 +113,6 @@ export class Mode2 {
       ring.position.set(F.wx(p.x), 0.05, F.wz(p.y));
       scene.add(ring);
       if (p.kind !== 'other') {
-        const lab = labelSprite(THREE, p.kind === 'home' ? 'Rumah' : 'Kantor', { height: 1.2, color: p.kind === 'home' ? '#7dd3fc' : '#fde68a' });
-        lab.position.set(F.wx(p.x), 1.4, F.wz(p.y));
-        scene.add(lab);
       }
     }
 

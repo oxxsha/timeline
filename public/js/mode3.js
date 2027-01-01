@@ -112,9 +112,6 @@ export class Mode3 {
         const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.02 * S, 0.02 * S, 1.6 * S, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
         beam.position.set(F.wx(p.x), 0.8 * S, F.wz(p.y));
         scene.add(beam);
-        const lab = labelSprite(THREE, p.kind === 'home' ? 'Rumah' : 'Kantor', { height: 0.5 * S, color: p.kind === 'home' ? '#7dd3fc' : '#fde68a' });
-        lab.position.set(F.wx(p.x), 1.9 * S, F.wz(p.y));
-        scene.add(lab);
       }
     }
 

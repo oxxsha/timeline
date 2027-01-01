@@ -18,6 +18,43 @@ export function passedCities(m, radiusKm = 5) {
   return out;
 }
 
+// nama daerah (desa/kecamatan) tiap ~4 km di sepanjang rute, dari OpenStreetMap Nominatim.
+// Maks 1 permintaan/detik, hasil disimpan di browser.
+export async function loadAreas(m, onProgress = () => {}) {
+  const list = passedCities(m), cells = new Map();
+  for (const t of m.trips) {
+    for (let j = 0; j < t.n; j++) {
+      const x = t.xy[j * 2], y = t.xy[j * 2 + 1];
+      const lng = x * 360 - 180, lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+      const key = Math.round(lat / 0.035) + ',' + Math.round(lng / 0.035);
+      if (!cells.has(key)) cells.set(key, { x, y, lat, lng, T: t.a + t.u[j] * (t.b - t.a) });
+    }
+  }
+  let store = {};
+  try { store = JSON.parse(localStorage.getItem('areas-v1')) || {}; } catch { /* kosong */ }
+  let i = 0, fails = 0;
+  for (const [key, c] of cells) {
+    let name = store[key];
+    if (name === undefined) {
+      try {
+        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=13&accept-language=id&lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}`);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const a = (await r.json()).address || {};
+        name = a.village || a.suburb || a.town || a.city_district || a.municipality || a.city || a.county || '';
+        store[key] = name; fails = 0;
+        try { localStorage.setItem('areas-v1', JSON.stringify(store)); } catch { /* penuh */ }
+      } catch (e) {
+        console.warn('[daerah]', e.message);
+        if (++fails >= 5) return false; // diblokir / offline: berhenti
+      }
+      await new Promise((res) => setTimeout(res, 1100));
+    }
+    if (name && !list.some((p) => p.name === name)) list.push({ name, x: c.x, y: c.y, T: c.T });
+    onProgress(++i, cells.size);
+  }
+  return true;
+}
+
 // urutan kota pada perjalanan yang sedang/terakhir berjalan
 export function routeText(m, T) {
   let t = null;
@@ -26,7 +63,7 @@ export function routeText(m, T) {
   const p = Math.min(1, (T - t.a) / Math.max(1, t.b - t.a)), seq = [], xy = [0, 0];
   for (let i = 0; i <= 60; i++) {
     t.at((p * i) / 60, xy);
-    const c = CITIES.find((k) => Math.hypot(k.x - xy[0], k.y - xy[1]) * m.K < 5);
+    const c = passedCities(m).find((k) => Math.hypot(k.x - xy[0], k.y - xy[1]) * m.K < 3);
     if (c && seq[seq.length - 1] !== c.name) seq.push(c.name);
   }
   return seq.slice(-4).join(' → ');
@@ -37,7 +74,7 @@ export function drawCities(ctx, m, T, cam, W, vw, vh) {
   ctx.save();
   ctx.font = '600 12px Poppins, system-ui, sans-serif';
   ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-  for (const c of [...passedCities(m)].reverse()) {
+  for (const c of [...passedCities(m)].sort((a, b) => b.T - a.T)) {
     if (c.T > T) continue;
     const x = (c.x - cam.mx) * W + vw / 2, y = (c.y - cam.my) * W + vh / 2;
     if (x < 0 || x > vw || y < 0 || y > vh) continue;

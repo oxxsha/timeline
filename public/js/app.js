@@ -3,7 +3,7 @@ import { $, $$, clamp, group, fmtDate, fmtKm } from './util.js';
 import { parseTimeline } from './parse-timeline.js';
 import { buildModel } from './model.js';
 import { TileLayer, SOURCES } from './tiles.js';
-import { routeText } from './cities.js';
+import { routeText, loadAreas } from './cities.js';
 import { Mode1 } from './mode1.js';
 import { recordingSupported, createRecorder } from './recorder.js';
 import { exportSupported, exportVideo } from './exporter.js';
@@ -85,6 +85,12 @@ app.groundSources = () => {
 };
 
 // ---------- data ----------
+function fetchAreas(model) {
+  app.areas = loadAreas(model, (i, n) => { app.areaInfo = `${i}/${n}`; }).then((ok) => {
+    if (!ok) toast('Sebagian nama daerah gagal dimuat. Muat ulang untuk melanjutkan.');
+  });
+}
+
 function useDataset(ds, label) {
   for (const id of [2, 3]) {
     const m = app.modes[id];
@@ -103,6 +109,7 @@ function useDataset(ds, label) {
   chip(group(st.totalKm), 'km');
   chip(st.activeDays, 'hari aktif');
   chip(st.nPlaces, 'tempat');
+  fetchAreas(app.model);
   el.dataNote.textContent = label;
   el.emptyBox.classList.add('hidden');
   el.cards.classList.remove('disabled');
@@ -225,6 +232,7 @@ function setPlaying(v) {
 function videoCredit() {
   const L = app.layers2d;
   const parts = [L.base && L.base.src.credit, L.detail && SOURCES.esri.credit, L.labels && SOURCES.cartoLabels.credit];
+  parts.push('Nama daerah © OpenStreetMap');
   return [...new Set(parts.filter(Boolean))].join(' · ');
 }
 
@@ -236,6 +244,8 @@ async function exportRun() {
   const id = app.cur || 1;
   app.attract = false;
   if (!(await activate(id, { restart: true }))) { app.attract = app.menuOpen; return; }
+  toast(`Menunggu nama daerah (${app.areaInfo || '…'})`);
+  await app.areas;
   const mode = app.modes[id];
   const source = id === 1 ? el.map2d : app.host.renderer.domElement;
   const box = document.createElement('section');

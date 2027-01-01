@@ -250,8 +250,6 @@ export class Mode1 {
       ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2);
       ctx.fillStyle = p.kind === 'home' ? '#38bdf8' : '#fbbf24'; ctx.fill();
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(p.kind === 'home' ? 'Rumah' : 'Kantor', x, y + 22);
-      ctx.fillStyle = '#fff'; ctx.fillText(p.kind === 'home' ? 'Rumah' : 'Kantor', x, y + 22);
     }
 
     // jejak
