@@ -14,6 +14,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#05070d">
+<link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
   <div id="stage">
@@ -82,6 +85,13 @@
         <strong>Belum ada data.</strong>
         <span>Seret file <code>Timeline.json</code> ke halaman ini, atau pilih dari perangkatmu. File diproses di browser dan tidak diunggah ke mana pun.</span>
         <button class="primary" id="btnPick">Pilih file Timeline.json</button>
+        <button class="ghost" id="btnContoh">Lihat contoh</button>
+        <details style="text-align:left">
+          <summary>Cara ambil Timeline.json</summary>
+          <p><b>Android:</b> Pengaturan HP → Lokasi → Layanan lokasi → Linimasa → Ekspor data Linimasa → Lanjutkan → Simpan.</p>
+          <p><b>iPhone:</b> Google Maps → foto profil → Setelan → Konten pribadi → Ekspor data Linimasa, lalu simpan ke Files.</p>
+          <p>Nama menu bisa sedikit beda tergantung HP dan versi. Setelah itu kembali ke sini dan pilih filenya.</p>
+        </details>
       </div>
 
       <div class="cards" id="cards">
