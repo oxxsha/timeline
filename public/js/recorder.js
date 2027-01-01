@@ -44,8 +44,9 @@ export function paintFrame(ctx, source, W, H, h = {}, attribution = '') {
 }
 
 // ---------- cadangan: rekam real-time lewat MediaRecorder (jika WebCodecs tidak ada) ----------
-// webm VP8 paling andal di Chrome; sengaja tanpa kode codec H.264 berlevel karena bisa menghasilkan file rusak di resolusi tinggi.
-const TYPES = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm', 'video/mp4'];
+// MP4 dulu supaya bisa diunggah; sengaja tanpa kode codec H.264 berlevel karena bisa menghasilkan file rusak di resolusi tinggi.
+// WebM hanya kalau browser sama sekali tidak bisa merekam MP4.
+const TYPES = ['video/mp4', 'video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm'];
 
 export const recordingSupported = () =>
   typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;

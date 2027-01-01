@@ -407,7 +407,7 @@ async function exportRun() {
       isCancelled: () => cancelled,
     });
     if (hasil) {
-      showVideo(hasil.blob, hasil.ext, res.p + 'p');
+      showVideo(hasil.blob, hasil.ext, Math.min(hasil.W, hasil.H) + 'p');
       if (hasil.bisu) toast('Browser ini tidak bisa memasukkan musik; video dibuat tanpa suara.', 7000);
     }
   } catch (e) {
@@ -435,7 +435,7 @@ async function recordRun(id) {
       bitrate: res.bitrate,
       getHud: () => app.modes[app.cur].hud(),
       getAttribution: () => app.credits().join(' · '),
-      onDone: (blob, ext) => { rec = null; app.exporting = false; showVideo(blob, ext, res.p + 'p'); },
+      onDone: (blob, ext) => { rec = null; app.exporting = false; showVideo(blob, ext, res.p + 'p'); if (ext !== 'mp4') toast('Browser ini cuma bisa merekam WebM. Buka di Chrome atau Safari terbaru untuk MP4.', 9000); },
       onFail: (e) => { rec = null; app.exporting = false; toast('Rekam gagal: ' + (e?.message || e), 6000); },
     });
   } catch (e) { app.exporting = false; return toast('Rekam gagal: ' + e.message, 6000); }
