@@ -108,7 +108,7 @@
       </div>
 
       <div style="display:flex;justify-content:center;margin:4px 0 14px">
-        <button class="ghost" id="btnRecordMenu" style="padding:12px 22px;border-radius:999px">⏺ Rekam &amp; simpan video</button>
+        <button class="ghost" id="btnRecordMenu" style="padding:12px 22px;border-radius:999px">⬇ Unduh video</button>
       </div>
 
       <div class="menu-foot">
@@ -124,6 +124,10 @@
     <div id="dropHint"><div>Lepas file <b>Timeline.json</b> di sini</div></div>
   </section>
 
+  <button class="round hidden" id="btnDownload" aria-label="Unduh video" style="position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 18px);z-index:6">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
+  </button>
+
   <section id="finish" class="overlay soft hidden">
     <div class="finish-card">
       <div class="kicker">Perjalanan selesai</div>
@@ -131,7 +135,7 @@
       <div class="grid" id="finishGrid"></div>
       <div class="btns">
         <button class="primary" id="btnReplay">Ulangi</button>
-        <button class="ghost" id="btnRecord">Simpan video</button>
+        <button class="ghost" id="btnRecord">Unduh video</button>
         <button class="ghost" id="btnToMenu">Menu</button>
       </div>
     </div>
