@@ -13,6 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
   <div id="stage">
@@ -109,6 +110,15 @@
 
       <div style="display:flex;justify-content:center;margin:4px 0 14px">
         <button class="ghost" id="btnRecordMenu" style="padding:12px 22px;border-radius:999px">⬇ Unduh video</button>
+      </div>
+
+      <div style="display:flex;justify-content:center;gap:10px;align-items:center;margin-bottom:14px">
+        <label for="warna">Warna garis</label>
+        <select id="warna" style="padding:8px 10px;border-radius:10px;background:#101826;color:#fff">
+          <option value="pelangi">Warna-warni</option><option value="satu">Satu warna</option>
+          <option value="rgb">RGB berjalan</option><option value="waktu">Gradasi waktu</option>
+        </select>
+        <input type="color" id="warnaSatu" aria-label="Pilih satu warna">
       </div>
 
       <div class="menu-foot">
