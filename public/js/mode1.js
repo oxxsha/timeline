@@ -111,13 +111,24 @@ export class Mode1 {
     if (this.manual) return;
     const m = this.model;
     const follow = this.app.camMode === 'follow' && m.trips.length > 0;
-    const b = m.trips.length ? (follow ? m.trips[Math.max(0, idx)].bounds : m.cumBounds[Math.max(0, idx)]) : m.bounds;
+    let b = m.bounds;
+    if (m.trips.length) {
+      const i = Math.max(0, idx);
+      if (follow) b = m.trips[i].bounds;
+      else {
+        b = m.cumBounds[i];
+        if (i > 0) { // tumbuh mulus dari batas trip sebelumnya ke batas sekarang selama trip digambar
+          const k = this.sched[i], p = easeInOut(clamp((this.s - k.s0) / k.dur, 0, 1)), a = m.cumBounds[i - 1];
+          b = [lerp(a[0], b[0], p), lerp(a[1], b[1], p), lerp(a[2], b[2], p), lerp(a[3], b[3], p)];
+        }
+      }
+    }
     const target = this._fit(b, follow);
     if (!this.fc || this.snap) this.fc = target;
     else {
-      this.fc.cx = damp(this.fc.cx, target.cx, 3, dt);
-      this.fc.cy = damp(this.fc.cy, target.cy, 3, dt);
-      this.fc.zoom = damp(this.fc.zoom, target.zoom, 2.2, dt);
+      this.fc.cx = damp(this.fc.cx, target.cx, 4, dt);
+      this.fc.cy = damp(this.fc.cy, target.cy, 4, dt);
+      this.fc.zoom = damp(this.fc.zoom, target.zoom, 3.2, dt);
     }
     this._applyFc();
   }
