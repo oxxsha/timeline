@@ -304,7 +304,9 @@ export class Mode1 {
       if (activeP >= 0) {
         const upto = tr.indexAt(pe);
         ctx.strokeStyle = tr.css; ctx.lineWidth = 5;
+        if (this.app.basemap === 'none') { ctx.shadowColor = tr.css; ctx.shadowBlur = 16 * dpr; }
         this._trace(ctx, tr, upto); ctx.stroke();
+        ctx.shadowBlur = 0;
 
         const hx = (headX - this.cam.mx) * W + vw / 2, hy = (headY - this.cam.my) * W + vh / 2;
         const back = tr.at(Math.max(0, pe - 0.01)), front = tr.at(Math.min(1, pe + 0.01));

@@ -6,7 +6,7 @@ import { TileLayer, SOURCES } from './tiles.js';
 import { style, paint, saveStyle } from './colors.js';
 import { buildTabs, saveTrip, readTrip } from './panel.js';
 import { studio, filterDs, loadPhotos } from './studio.js';
-import { opts, setOpt, jumlahKota } from './extras.js';
+import { opts, setOpt, jumlahKota, judulTuring } from './extras.js';
 import { routeText, loadAreas } from './cities.js';
 import { Mode1 } from './mode1.js';
 import { recordingSupported, createRecorder } from './recorder.js';
@@ -120,6 +120,8 @@ async function useDataset(ds, label, tersaring = false) {
   el.emptyBox.classList.add('hidden');
   el.cards.classList.remove('disabled');
   app.finished = false;
+
+  if (ds.contoh) return;
 
   // semua nama daerah dimuat sekarang, jadi mode & unduhan tidak menunggu lagi
   showLoading('Mencari nama daerah…');
@@ -283,7 +285,7 @@ async function exportRun() {
         return {
           ...mode.hud(), route: routeText(app.model, mode.getT()),
           end: selesai && {
-            judul: opts.judul,
+            judul: judulTuring(app.model),
             rows: [[group(st.totalKm) + ' km', 'total jarak'], [String(jumlahKota(app.model)), 'kota dilewati'],
               [fmtKm(st.longestKm) + ' km', 'perjalanan terjauh'], [String(st.activeDays), 'hari aktif']],
           },
@@ -444,6 +446,14 @@ function bindStudio() {
 }
 
 function bind() {
+  document.getElementById('btnContoh').onclick = async () => {
+    try {
+      const r = await fetch('data/contoh.json');
+      await useDataset(await r.json(), 'data contoh');
+      await openMenu();
+    } catch (e) { toast('Contoh gagal dimuat: ' + e.message); }
+  };
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   bindStudio();
   {
     const panel = document.getElementById('panelTitik');

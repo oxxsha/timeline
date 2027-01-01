@@ -7,14 +7,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // urutan percobaan: MP4/H.264 dulu, kalau encoder perangkat tidak cocok jatuh ke WebM/VP8
 const KINDS = [
-  { ext: 'mp4', mime: 'video/mp4', lib: 'https://cdn.jsdelivr.net/npm/mp4-muxer@5/+esm', mux: { codec: 'avc' }, enc: { codec: 'avc1.640033', avc: { format: 'avc' } } },
+  // beberapa profil H.264: High, Main, Baseline. Dicoba berurutan sampai ada yang jalan
+  ...[['640033', 16e6], ['64002a', 10e6], ['4d002a', 10e6], ['42002a', 8e6], ['420028', 6e6]].map(([p, bitrate]) => (
+    { ext: 'mp4', mime: 'video/mp4', lib: 'https://cdn.jsdelivr.net/npm/mp4-muxer@5/+esm', mux: { codec: 'avc' }, enc: { codec: 'avc1.' + p, avc: { format: 'avc' }, bitrate } })),
   { ext: 'webm', mime: 'video/webm', lib: 'https://cdn.jsdelivr.net/npm/webm-muxer@5/+esm', mux: { codec: 'V_VP8' }, enc: { codec: 'vp8' } },
 ];
 
 export const exportSupported = () => typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 
 async function openSink(k, W, H) {
-  const cfg = { ...k.enc, width: W, height: H, bitrate: 16e6, framerate: FPS };
+  const cfg = { bitrate: 12e6, ...k.enc, width: W, height: H, framerate: FPS };
   try { if (!(await VideoEncoder.isConfigSupported(cfg)).supported) return null; } catch { return null; }
   const { Muxer, ArrayBufferTarget } = await import(k.lib);
   let suara = false;

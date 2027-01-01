@@ -8,6 +8,16 @@ export const setOpt = (k, v) => { opts[k] = v; try { localStorage.setItem(k, v);
 const kota = new Set(CITIES.map((c) => c.name));
 export const jumlahKota = (m) => passedCities(m).filter((c) => kota.has(c.name)).length;
 
+export function judulTuring(m) {
+  if (opts.judul) return opts.judul;
+  const semua = passedCities(m), besar = semua.filter((c) => kota.has(c.name));
+  const list = besar.length > 1 ? besar : semua;
+  if (!list.length) return '';
+  const a = list[0], jarak = (c) => Math.hypot(c.x - a.x, c.y - a.y);
+  const b = list.reduce((p, c) => (jarak(c) > jarak(p) ? c : p), a);
+  return a === b ? a.name : `${a.name} – ${b.name}`;
+}
+
 function box(ctx, x, y, w, h, r, fill) {
   ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, r); ctx.fillStyle = fill; ctx.fill();
 }
@@ -39,7 +49,8 @@ function banner(ctx, text, x, y, size, alpha, maxW) {
 export function drawOverlays(mode, ctx, m, hx, hy, vw, vh) {
   const s = mode.s, laju = mode.app.speed;
   drawPhoto(mode, ctx, vw, vh);
-  if (opts.judul && s < 4 * laju) banner(ctx, opts.judul, vw / 2, vh * 0.3, 20, 4 - s / laju, vw - 24);
+  const judul = judulTuring(m);
+  if (judul && s < 4 * laju) banner(ctx, judul, vw / 2, vh * 0.3, 20, 4 - s / laju, vw - 24);
   let now = '', best = 6;
   for (const c of CITIES) { const d = Math.hypot(c.x - hx, c.y - hy) * m.K; if (d < best) { best = d; now = c.name; } }
   if (s < (mode.cityS || 0)) { mode.city = ''; mode.cityS = 0; } // diputar ulang / digeser mundur
