@@ -11,7 +11,8 @@ function wrap(ctx, text, maxW) {
 
 export function paintFrame(ctx, source, W, H, h = {}, attribution = '') {
   const u = W / 412; // skala teks relatif lebar layar
-  ctx.drawImage(source, 0, 0, W, H);
+  const k = Math.max(W / source.width, H / source.height); // potong tengah sesuai rasio
+  ctx.drawImage(source, (W - source.width * k) / 2, (H - source.height * k) / 2, source.width * k, source.height * k);
   ctx.textAlign = 'center';
   ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 8 * u;
   ctx.fillStyle = '#fff';

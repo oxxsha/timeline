@@ -4,6 +4,7 @@ import { parseTimeline } from './parse-timeline.js';
 import { buildModel } from './model.js';
 import { TileLayer, SOURCES } from './tiles.js';
 import { style, paint, saveStyle } from './colors.js';
+import { studio, filterDs, loadPhotos } from './studio.js';
 import { opts, setOpt, jumlahKota } from './extras.js';
 import { routeText, loadAreas } from './cities.js';
 import { Mode1 } from './mode1.js';
@@ -93,7 +94,8 @@ function fetchAreas(model) {
   });
 }
 
-async function useDataset(ds, label) {
+async function useDataset(ds, label, tersaring = false) {
+  if (!tersaring) { app.fullDs = ds; app.label = label; }
   if (app.model) app.model.cancelled = true;
   for (const id of [2, 3]) {
     const m = app.modes[id];
@@ -273,7 +275,7 @@ async function exportRun() {
   mode.resize();
   try {
     const res = await exportVideo({
-      mode, source, speed: app.speed,
+      mode, source, speed: pakaiDurasi(),
       getHud: (selesai) => {
         const st = app.model.stats;
         return {
@@ -290,7 +292,7 @@ async function exportRun() {
       onProgress: (p) => { pct.textContent = Math.round(p * 100) + '%'; },
       isCancelled: () => cancelled,
     });
-    if (res) showVideo(res.blob, res.ext);
+    if (res) { showVideo(res.blob, res.ext); if (res.bisu) toast('Browser ini tidak bisa memasukkan musik; video dibuat tanpa suara.', 7000); }
   } catch (e) {
     console.error(e);
     toast('Gagal membuat video: ' + (e && e.message ? e.message : e), 7000);
@@ -380,7 +382,60 @@ function frame(now) {
 }
 
 // ---------- event ----------
+function pakaiDurasi() {
+  if (studio.durasi && app.modes[1]) {
+    app.speed = app.modes[1].duration / studio.durasi;
+    el.btnSpeed.textContent = studio.durasi + 'd';
+  }
+  return app.speed;
+}
+
+function bindStudio() {
+  const box = document.createElement('div');
+  box.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:8px 4px';
+  box.innerHTML = `
+    <label>Ukuran video <select data-k="rasio"><option value="layar">Ikut layar</option><option value="9:16">9:16 story</option><option value="1:1">1:1 feed</option></select></label>
+    <label>Durasi <select data-k="durasi"><option value="0">Manual</option><option value="15">15 detik</option><option value="30">30 detik</option><option value="60">60 detik</option></select></label>
+    <label>Dari <input type="date" data-k="dari"></label>
+    <label>Sampai <input type="date" data-k="sampai"></label>
+    <button data-k="saring">Terapkan tanggal</button>
+    <label>Foto <input type="file" accept="image/*" multiple data-k="foto" style="width:180px"></label>
+    <label>Musik <input type="file" accept="audio/*" data-k="musik" style="width:180px"></label>`;
+  for (const x of box.querySelectorAll('select, input, button')) x.style.cssText += ';padding:8px;border-radius:10px;border:0;background:rgba(0,0,0,.4);color:#fff';
+  const q = (k) => box.querySelector(`[data-k="${k}"]`);
+  q('rasio').onchange = (e) => { studio.rasio = e.target.value; };
+  q('durasi').onchange = (e) => {
+    studio.durasi = +e.target.value;
+    if (!studio.durasi) { app.speed = 1; el.btnSpeed.textContent = '1×'; }
+    pakaiDurasi();
+  };
+  q('saring').onclick = async () => {
+    if (!app.fullDs) return;
+    const ds = filterDs(app.fullDs, q('dari').value, q('sampai').value);
+    if (!ds.trips.length) return toast('Tidak ada perjalanan di tanggal itu.');
+    document.getElementById('panelTitik').classList.add('hidden');
+    await useDataset(ds, app.label, true);
+    pakaiDurasi();
+    await startMode(1);
+  };
+  q('foto').onchange = async (e) => {
+    try {
+      studio.foto = await loadPhotos([...e.target.files]);
+      const m = app.model, n = m ? studio.foto.filter((p) => p.T >= m.t0 && p.T <= m.t1).length : 0;
+      toast(`${n} dari ${e.target.files.length} foto cocok dengan waktu perjalanan.`, 6000);
+    } catch (err) { toast('Foto gagal dibaca: ' + err.message, 6000); }
+  };
+  q('musik').onchange = (e) => {
+    studio.musik = e.target.files[0] || null;
+    if (studio.musik) toast('Musik masuk ke video yang diunduh.', 4000);
+  };
+  const panel = document.getElementById('panelTitik');
+  panel.append(box);
+  panel.style.maxHeight = '60vh'; panel.style.overflowY = 'auto'; panel.style.width = 'min(320px, 92vw)';
+}
+
 function bind() {
+  bindStudio();
   {
     const panel = document.getElementById('panelTitik');
     const judul = document.createElement('input');

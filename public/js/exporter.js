@@ -1,4 +1,5 @@
 // Ekspor video TANPA menunggu real-time: render frame demi frame, encode dengan WebCodecs, bungkus jadi MP4 (H.264) atau WebM (VP8).
+import { studio, AUDIO, audioConfig, encodeMusic } from './studio.js';
 import { paintFrame } from './recorder.js';
 
 const FPS = 60;
@@ -16,9 +17,14 @@ async function openSink(k, W, H) {
   const cfg = { ...k.enc, width: W, height: H, bitrate: 16e6, framerate: FPS };
   try { if (!(await VideoEncoder.isConfigSupported(cfg)).supported) return null; } catch { return null; }
   const { Muxer, ArrayBufferTarget } = await import(k.lib);
+  let suara = false;
+  if (studio.musik && typeof AudioEncoder !== 'undefined') {
+    try { suara = (await AudioEncoder.isConfigSupported(audioConfig(k.ext))).supported; } catch { /* tanpa suara */ }
+  }
   const opts = { target: new ArrayBufferTarget(), video: { ...k.mux, width: W, height: H, frameRate: FPS } };
+  if (suara) opts.audio = { codec: AUDIO[k.ext].mux, numberOfChannels: 2, sampleRate: 48000 };
   if (k.ext === 'mp4') opts.fastStart = 'in-memory';
-  const s = { k, chunks: 0, gotConfig: false, err: null, muxer: new Muxer(opts) };
+  const s = { k, suara, chunks: 0, gotConfig: false, err: null, muxer: new Muxer(opts) };
   s.enc = new VideoEncoder({
     output: (c, m) => {
       try { s.muxer.addVideoChunk(c, m); s.chunks++; if (m && m.decoderConfig) s.gotConfig = true; } catch (e) { s.err = e; }
@@ -32,8 +38,8 @@ async function openSink(k, W, H) {
 // layers: fungsi yang mengembalikan daftar TileLayer; frame ditahan sampai tile peta selesai dimuat
 // hasil: { blob, ext } atau null kalau dibatalkan
 export async function exportVideo({ mode, source, speed = 1, getHud, getAttribution, layers = () => [], onProgress, isCancelled }) {
-  const W = Math.floor(Math.min(source.width, 1080) / 2) * 2;
-  const H = Math.floor((W * source.height) / source.width / 2) * 2;
+  const W = studio.rasio === 'layar' ? Math.floor(Math.min(source.width, 1080) / 2) * 2 : 1080;
+  const H = { '9:16': (W * 16) / 9, '1:1': W }[studio.rasio] ?? Math.floor((W * source.height) / source.width / 2) * 2;
   const out = document.createElement('canvas');
   out.width = W; out.height = H;
   const ctx = out.getContext('2d');
@@ -77,6 +83,7 @@ export async function exportVideo({ mode, source, speed = 1, getHud, getAttribut
   await sink.enc.flush();
   if (sink.err) throw sink.err;
   sink.enc.close();
+  if (sink.suara) await encodeMusic(sink.muxer, sink.k.ext, total / FPS);
   sink.muxer.finalize();
-  return { blob: new Blob([sink.muxer.target.buffer], { type: sink.k.mime }), ext: sink.k.ext };
+  return { bisu: !!studio.musik && !sink.suara, blob: new Blob([sink.muxer.target.buffer], { type: sink.k.mime }), ext: sink.k.ext };
 }

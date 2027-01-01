@@ -1,4 +1,5 @@
 // Ikon kendaraan, judul perjalanan, dan notifikasi masuk kota.
+import { drawPhoto } from './studio.js';
 import { CITIES, passedCities } from './cities.js';
 
 const get = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -36,12 +37,13 @@ function banner(ctx, text, x, y, size, alpha, maxW) {
 }
 
 export function drawOverlays(mode, ctx, m, hx, hy, vw, vh) {
-  const s = mode.s;
-  if (opts.judul && s < 4) banner(ctx, opts.judul, vw / 2, vh * 0.3, 20, 4 - s, vw - 24);
+  const s = mode.s, laju = mode.app.speed;
+  drawPhoto(mode, ctx, vw, vh);
+  if (opts.judul && s < 4 * laju) banner(ctx, opts.judul, vw / 2, vh * 0.3, 20, 4 - s / laju, vw - 24);
   let now = '', best = 6;
   for (const c of CITIES) { const d = Math.hypot(c.x - hx, c.y - hy) * m.K; if (d < best) { best = d; now = c.name; } }
   if (s < (mode.cityS || 0)) { mode.city = ''; mode.cityS = 0; } // diputar ulang / digeser mundur
   if (now && now !== mode.city) { mode.city = now; mode.cityS = s; }
-  const age = s - (mode.cityS || 0);
+  const age = (s - (mode.cityS || 0)) / laju;
   if (mode.city && age < 2.5) banner(ctx, `Masuk ${mode.city}`, vw / 2, vh * 0.68, 15, 2.5 - age, vw - 24);
 }

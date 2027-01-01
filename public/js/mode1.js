@@ -277,8 +277,8 @@ export class Mode1 {
       if (!done) { activeP = clamp((s - k.s0) / k.dur, 0, 1); continue; }
       if (s - k.s1 < 2) { recent.push(i); continue; }
       if (!this._visible(tr.bounds)) continue;
-      ctx.globalAlpha = 0.28; // trip lama diredupkan
-      ctx.strokeStyle = tr.css; ctx.lineWidth = 1.8;
+      ctx.globalAlpha = 0.55; // trip lama diredupkan
+      ctx.strokeStyle = tr.css; ctx.lineWidth = 2.4;
       this._trace(ctx, tr, null); ctx.stroke();
       ctx.globalAlpha = 1;
     }
@@ -286,7 +286,7 @@ export class Mode1 {
     for (const i of recent) {
       const tr = trips[i], w = 1 - clamp((s - sc[i].s1) / 2, 0, 1);
       const rgb = mixRgb(tr.rgb, WHITE_MINT, w * w);
-      ctx.strokeStyle = rgbCss(rgb, 0.28 + 0.67 * w); ctx.lineWidth = 1.8 + 1.4 * w;
+      ctx.strokeStyle = rgbCss(rgb, 0.55 + 0.4 * w); ctx.lineWidth = 2.4 + 0.8 * w;
       this._trace(ctx, tr, null); ctx.stroke();
     }
 
