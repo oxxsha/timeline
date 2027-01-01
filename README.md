@@ -1,14 +1,16 @@
 # Time Traveler
 
-Putar ulang perjalananmu dari export **Google Maps Timeline** (`Timeline.json`) dalam 3 mode:
+Putar ulang perjalananmu dari export **Linimasa Google Maps** (Android `Timeline.json` atau iPhone `location-history.json`).
 
 | Mode | Isi |
 |------|-----|
-| **1 · Replay** | Rekaman peta satelit seperti video referensi: jejak neon tergambar satu per satu, odometer km di atas, pill `+N km` di kepala jejak, kontrol ✕ / jeda / kecepatan. Geser & zoom peta dengan mouse/jari. |
-| **2 · Space-Time Cube** (three.js) | Peta jadi lantai, **waktu jadi tinggi**. Perjalanan = garis yang naik, kunjungan = pilar (tinggi = lama berdiam). Bidang "sekarang" menyapu ke atas. Seret untuk memutar, roda/cubit untuk zoom. |
-| **3 · Time Warp** (three.js) | Kamera sinematik mengejar rutemu. Saat berhenti, waktu melesat: jam berputar, garis kecepatan menyembur, siang dan malam berganti. |
+| **Sinematik** | Bola bumi berputar → menukik ke satelit HD → jejak neon tergambar, busur penerbangan, nama kota, odometer km → mundur memperlihatkan semua rute. Video unduhan sama persis dengan layar (9:16, 1:1, atau ukuran layar). |
+| **Jelajah** | Peta interaktif: geser, cubit/zoom, kamera ikuti, pill `+N km`. |
+| Space-Time Cube & Time Warp (3D) | Disembunyikan. Aktifkan dengan `MODE_3D = true` di `public/js/app.js`. |
 
-Pintasan keyboard: `Spasi` jeda/putar · `1` `2` `3` ganti mode · `←` `→` mundur/maju · `Esc` menu.
+Pintasan keyboard: `Spasi` jeda/putar · `←` `→` mundur/maju · `Esc` beranda.
+
+Tampilan kaca (liquid glass): efek bias di tepi kaca hanya jalan di browser berbasis Chromium; Safari/Firefox memakai kaca buram biasa.
 
 ## Jalankan lokal
 
@@ -43,7 +45,7 @@ vercel --prod   # produksi
 
 ## Memperbarui data
 
-1. Export Timeline dari aplikasi Google Maps (Android): *Setelan → Lokasi → Timeline → Ekspor data Timeline*.
+1. Ekspor Linimasa dari HP (langkah lengkap ada di tombol **Tutorial** di situs, atau buka `/#tutorial`).
 2. Ubah menjadi file ringkas:
 
 ```bash
@@ -52,7 +54,7 @@ node scripts/build-data.mjs ~/Downloads/Timeline.json
 
 Hasilnya `public/data/timeline.json` (puluhan KB). Yang diambil: rute perjalanan dan kunjungan. Yang dibuang: scan WiFi (MAC address), rekaman aktivitas, dan metadata lain.
 
-Atau tanpa script: buka situsnya, klik **Muat Timeline.json lain** (atau seret file ke halaman).
+Atau tanpa script: buka situsnya, klik **Pilih file Timeline** / **Ganti file** (atau seret file ke halaman).
 
 ### Nama tempat (opsional)
 `npm run geocode` mencari nama wilayah via OpenStreetMap Nominatim (1 permintaan/detik) dan menyimpannya ke data, sehingga teks di Mode 1 menjadi `Nama Wilayah · Nov 2026`. Perhatian: koordinat titik rutemu dikirim ke nominatim.openstreetmap.org. Tanpa ini, teks memakai `Rumah`, `Kantor`, atau `Perjalanan N`.
@@ -62,7 +64,8 @@ Atau tanpa script: buka situsnya, klik **Muat Timeline.json lain** (atau seret f
 - `public/js/parse-timeline.js` memetakan `semanticSegments` (activity, visit, timelinePath) + `rawSignals.position` menjadi rute per perjalanan, dibersihkan (buang lonjakan GPS, sederhanakan) dan dikelompokkan menjadi tempat.
 - `public/js/model.js` menghaluskan rute (Catmull-Rom centripetal), memproyeksikan ke Web Mercator, dan menyediakan pencarian posisi menurut waktu.
 - `public/js/tiles.js` adalah mesin peta tile mini tanpa library (cache, fallback tile induk, penjahit tekstur 3D).
-- Mode 1 memakai canvas 2D. Mode 2 dan 3 memakai three.js (`mode2.js`, `mode3.js`, perkakas di `three-kit.js`).
+- `cinema.js` (mode sinematik, jalur kamera dihitung di muka), `globe.js` (bola bumi WebGL), `glass.js` (efek kaca).
+- Sinematik dan Jelajah memakai canvas 2D. Mode 3D memakai three.js (`mode2.js`, `mode3.js`, perkakas di `three-kit.js`).
 
 ### three.js
 Versi dipatok ke `0.170.0`. Urutan pemuatan: `public/vendor/three/` (disalin saat build) → jsDelivr → unpkg. Mode 3D hanya dimuat saat dibuka pertama kali.
@@ -71,20 +74,21 @@ Versi dipatok ke `0.170.0`. Urutan pemuatan: `public/vendor/three/` (disalin saa
 
 | Sumber | Dipakai untuk | Catatan |
 |--------|---------------|---------|
-| Sentinel-2 cloudless 2024 oleh [EOX](https://s2maps.eu) | satelit (seperti video) | **CC BY-NC-SA 4.0, non-komersial**, wajib atribusi (sudah tampil di layar) |
-| Esri World Imagery | cadangan otomatis jika EOX gagal | ikuti ketentuan Esri |
-| CARTO (data © OpenStreetMap) | label tempat & peta gelap | atribusi tampil di layar |
+| Sentinel-2 cloudless 2024 oleh [EOX](https://s2maps.eu) | satelit jarak jauh + tekstur bola bumi | **CC BY-NC-SA 4.0, non-komersial**, wajib atribusi (sudah tampil di layar) |
+| Esri World Imagery | detail HD saat zoom dekat, dan cadangan jika EOX gagal | ikuti ketentuan Esri |
+| CARTO (data © OpenStreetMap) | peta gelap | atribusi tampil di layar |
 
-Tombol **Peta: Satelit** di menu berganti Satelit → Gelap → Polos. Jika satu sumber gagal dimuat, situs otomatis pindah ke sumber berikutnya.
+Pilihan peta ada di Pengaturan: Satelit HD, Gelap, Polos. Jika satu sumber gagal dimuat, situs otomatis pindah ke sumber berikutnya.
 
 ## Struktur
 
 ```
 public/            ← di-deploy
   index.html, css/style.css
-  js/  app.js  mode1.js  mode2.js  mode3.js  model.js  tiles.js
+  js/  app.js  cinema.js  globe.js  glass.js  tutorial.js  mode1.js  mode2.js  mode3.js  model.js  tiles.js
        three-host.js  three-kit.js  parse-timeline.js  util.js
-  data/timeline.json   ← data ringkas hasil build-data
+  data/contoh.json     ← data contoh fiktif untuk tombol "Lihat contoh"
+  data/timeline.json   ← data ringkas hasil build-data (opsional)
 scripts/  build-data.mjs  geocode.mjs  vendor-three.mjs  serve.mjs
 vercel.json  package.json
 ```
