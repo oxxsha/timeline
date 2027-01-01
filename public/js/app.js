@@ -220,6 +220,13 @@ function setPlaying(v) {
   el.btnPlay.setAttribute('aria-label', v ? 'Jeda' : 'Putar');
 }
 
+// kredit peta ringkas satu baris untuk video (teks lengkap tetap tampil di layar)
+function videoCredit() {
+  const L = app.layers2d;
+  const parts = [L.base && L.base.src.credit, L.detail && SOURCES.esri.credit, L.labels && SOURCES.cartoLabels.credit];
+  return [...new Set(parts.filter(Boolean))].join(' · ');
+}
+
 // ---------- unduh video (ekspor cepat; cadangan: rekam real-time) ----------
 let exporting = false;
 async function exportRun() {
@@ -244,7 +251,7 @@ async function exportRun() {
     const res = await exportVideo({
       mode, source, speed: app.speed,
       getHud: () => mode.hud(),
-      getAttribution: () => el.attrib.textContent,
+      getAttribution: videoCredit,
       layers: () => (id === 1 ? [app.layers2d.base, app.layers2d.detail, app.layers2d.labels] : []),
       onProgress: (p) => { pct.textContent = Math.round(p * 100) + '%'; },
       isCancelled: () => cancelled,
@@ -269,7 +276,7 @@ async function recordRun() {
     rec = createRecorder({
       source,
       getHud: () => app.modes[app.cur].hud(),
-      getAttribution: () => el.attrib.textContent,
+      getAttribution: videoCredit,
       onDone: (blob, ext) => { rec = null; showVideo(blob, ext); },
       onFail: (e) => { rec = null; toast('Rekam gagal: ' + (e && e.message ? e.message : e), 6000); },
     });
