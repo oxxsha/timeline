@@ -17,11 +17,12 @@ export function paintFrame(ctx, source, W, H, h = {}, attribution = '') {
   ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 8 * u;
   ctx.fillStyle = '#fff';
   ctx.font = `700 ${36 * u}px Poppins, system-ui, sans-serif`;
-  ctx.fillText(h.title || '', W / 2, H * 0.115);
+  const atas = H * (h.bawah ? 0.78 : 0.115);
+  ctx.fillText(h.title || '', W / 2, atas);
   ctx.font = `500 ${15 * u}px Poppins, system-ui, sans-serif`;
-  ctx.fillText(h.sub || '', W / 2, H * 0.115 + 28 * u);
+  ctx.fillText(h.sub || '', W / 2, atas + 28 * u);
   ctx.font = `600 ${13 * u}px Poppins, system-ui, sans-serif`;
-  ctx.fillText(h.route || '', W / 2, H * 0.115 + 50 * u, W - 24 * u);
+  if (!h.bawah) ctx.fillText(h.route || '', W / 2, atas + 50 * u, W - 24 * u);
   ctx.font = `400 ${7.5 * u}px Poppins, system-ui, sans-serif`;
   ctx.fillStyle = 'rgba(255,255,255,0.55)';
   const lines = wrap(ctx, attribution, W - 24 * u);

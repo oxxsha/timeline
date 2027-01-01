@@ -3,7 +3,7 @@ import { drawPhoto } from './studio.js';
 import { CITIES, passedCities } from './cities.js';
 
 const get = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
-export const opts = { judul: get('judul', ''), kendaraan: get('kendaraan', 'motor') };
+export const opts = { judul: get('judul', ''), kendaraan: get('kendaraan', 'motor'), gaya: get('gaya', 'biasa') };
 export const setOpt = (k, v) => { opts[k] = v; try { localStorage.setItem(k, v); } catch { /* penuh */ } };
 const kota = new Set(CITIES.map((c) => c.name));
 export const jumlahKota = (m) => passedCities(m).filter((c) => kota.has(c.name)).length;

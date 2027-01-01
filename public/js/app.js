@@ -569,6 +569,27 @@ async function boot() {
   setPlaying(false);
   bind();
   buildTabs();
+  {
+    const b = document.createElement('button');
+    b.style.padding = '12px';
+    const pakai = () => {
+      b.textContent = 'Gaya: ' + (opts.gaya === 'sinematik' ? 'Sinematik' : 'Biasa');
+      document.body.classList.toggle('sinematik', opts.gaya === 'sinematik');
+    };
+    b.onclick = () => {
+      setOpt('gaya', opts.gaya === 'sinematik' ? 'biasa' : 'sinematik');
+      pakai();
+      if (opts.gaya === 'sinematik') { // bawaan gaya ini: 9:16, 15 detik
+        for (const [k, v] of [['rasio', '9:16'], ['durasi', '15']]) {
+          const x = document.querySelector(`[data-k="${k}"]`);
+          x.value = v; x.dispatchEvent(new Event('change'));
+        }
+      }
+      if (app.model) { app.modes[1].setModel(app.model); pakaiDurasi(); }
+    };
+    document.getElementById('optPeta').parentElement.prepend(b);
+    pakai();
+  }
   buildLayers2d();
   let ds = (await readTrip()) || (await loadBundled());
   if (ds && ds.trips && ds.trips.length) await useDataset(ds, 'data perjalanan');

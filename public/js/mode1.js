@@ -1,4 +1,5 @@
 import { style, paint } from './colors.js';
+import { cine, cineCamera, cineDraw } from './cine.js';
 import { drawVehicle, drawOverlays } from './extras.js';
 import { drawCities } from './cities.js';
 // MODE 1 — Replay 2D: peta satelit, jejak neon tergambar satu per satu, angka km kumulatif
@@ -35,7 +36,7 @@ export class Mode1 {
       s += dur + gap;
       return o;
     });
-    this.duration = s - gap + 2.4;
+    this.duration = s - gap + 2.4 + (cine() ? 2.5 : 0); // sinematik: waktu untuk mundur di akhir
     this.s = 0;
     this.snap = true;
     this.manual = false;
@@ -112,6 +113,7 @@ export class Mode1 {
   }
   _updateCamera(idx, dt) {
     if (this.manual) return;
+    if (cine() && this.model.trips.length) return cineCamera(this, idx, dt);
     const m = this.model;
     const follow = this.app.camMode === 'follow' && m.trips.length > 0;
     let b = m.bounds;
@@ -246,10 +248,12 @@ export class Mode1 {
 
     // peta dasar + label
     const L = this.app.layers2d;
+    ctx.filter = cine() ? 'brightness(1.3) saturate(1.25)' : 'none';
     if (L.base) { L.base.beginFrame(); L.base.draw(ctx, this.cam, vw, vh, 1); L.base.endFrame(); }
     // citra EOX paling tajam di zoom 14; lewat itu ditimpa citra Esri yang detail sampai zoom 17
     if (L.detail && this.cam.zoom > 13) { L.detail.beginFrame(); L.detail.draw(ctx, this.cam, vw, vh, clamp(this.cam.zoom - 13, 0, 1)); L.detail.endFrame(); }
-    if (this.app.satLike) { ctx.fillStyle = 'rgba(2,5,12,0.26)'; ctx.fillRect(0, 0, vw, vh); }
+    ctx.filter = 'none';
+    if (this.app.satLike && !cine()) { ctx.fillStyle = 'rgba(2,5,12,0.26)'; ctx.fillRect(0, 0, vw, vh); }
     if (L.labels) { L.labels.beginFrame(); L.labels.draw(ctx, this.cam, vw, vh, 1); L.labels.endFrame(); }
 
     // penanda rumah / kantor
@@ -263,6 +267,17 @@ export class Mode1 {
       ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2);
       ctx.fillStyle = p.kind === 'home' ? '#38bdf8' : '#fbbf24'; ctx.fill();
+    }
+
+    if (cine()) {
+      cineDraw(this, ctx, vw, vh);
+      const t = idx >= 0 ? m.trips[idx] : null, T = this.getT();
+      const p = t ? clamp((s - this.sched[idx].s0) / this.sched[idx].dur, 0, 1) : 0;
+      const total = t ? t.cumBefore + t.km * p : 0;
+      const at = t ? t.at(p) : null;
+      const place = (at && m.nameAt(at[0], at[1])) || '';
+      this._hud = { title: group(total) + ' km', sub: [place, fmtMonthYear(T, m.tz)].filter(Boolean).join(' · '), bawah: true, T, total };
+      return;
     }
 
     // jejak
