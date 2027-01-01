@@ -81,7 +81,7 @@ export function drawCities(ctx, m, T, cam, W, vw, vh) {
     const big = kota.has(c.name);
     ctx.font = `${big ? 700 : 500} ${big ? 13 : 10}px Poppins, system-ui, sans-serif`;
     const x = (c.x - cam.mx) * W + vw / 2, y = (c.y - cam.my) * W + vh / 2;
-    if (x < 0 || x > vw || y < 0 || y > vh) continue;
+    if (x < 0 || x > vw || y < vh * 0.24 || y > vh) continue; // jangan menabrak judul
     const half = ctx.measureText(c.name).width / 2 + 3;
     if (boxes.some((b) => Math.abs(b[0] - x) < b[2] + half && Math.abs(b[1] - y) < 16)) continue;
     boxes.push([x, y, half]);

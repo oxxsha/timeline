@@ -222,7 +222,7 @@ function closeMenu() {
 }
 
 async function openMenu() {
-  for (const id of ['btnWarna', 'panelWarna']) document.getElementById(id).classList.add('hidden');
+  for (const id of ['btnWarna', 'panelWarna', 'panelTitik']) document.getElementById(id).classList.add('hidden');
   app.menuOpen = true; app.attract = true;
   setPlaying(false);
   el.menu.classList.remove('hidden');
@@ -370,6 +370,11 @@ function frame(now) {
 
 // ---------- event ----------
 function bind() {
+  const $id = (i) => document.getElementById(i);
+  const label = () => { $id('optPeta').textContent = el.btnBasemap.textContent; $id('optKamera').textContent = el.btnCam.textContent; };
+  $id('btnTitik').onclick = () => { label(); $id('panelTitik').classList.toggle('hidden'); $id('panelWarna').classList.add('hidden'); };
+  $id('optPeta').onclick = () => { el.btnBasemap.click(); label(); };
+  $id('optKamera').onclick = () => { el.btnCam.click(); app.modes[1]?.recenter(); label(); };
   const pick = document.getElementById('warna'), col = document.getElementById('warnaSatu');
   pick.value = style.mode; col.value = style.color;
   const change = async () => {
@@ -455,7 +460,6 @@ function bind() {
     if (e.key === 'Escape' && !app.menuOpen) openMenu();
     else if (app.menuOpen) return;
     else if (e.key === ' ') { e.preventDefault(); el.btnPlay.click(); }
-    else if (['1', '2', '3'].includes(e.key)) $(`[data-mode="${e.key}"]`, el.modeSwitch).click();
     else if (e.key === 'ArrowRight' && mode) mode.seekS(mode.s + mode.duration / 40);
     else if (e.key === 'ArrowLeft' && mode) mode.seekS(mode.s - mode.duration / 40);
   });

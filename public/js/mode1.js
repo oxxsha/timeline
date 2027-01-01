@@ -116,7 +116,12 @@ export class Mode1 {
     let b = m.bounds;
     if (m.trips.length) {
       const i = Math.max(0, idx);
-      if (follow) b = m.trips[i].bounds;
+      if (follow) { // kotak kecil yang berpusat di titik, bukan seluruh trip
+        const k = this.sched[i], tr = m.trips[i];
+        const h = tr.at(easeInOut(clamp((this.s - k.s0) / k.dur, 0, 1)));
+        const r = m.kmToUnits(clamp(tr.km * 0.12, 1.5, 7));
+        b = [h[0] - r, h[1] - r, h[0] + r, h[1] + r];
+      }
       else {
         b = m.cumBounds[i];
         if (i > 0) { // tumbuh mulus dari batas trip sebelumnya ke batas sekarang selama trip digambar
@@ -130,7 +135,12 @@ export class Mode1 {
     else {
       this.fc.cx = damp(this.fc.cx, target.cx, 4, dt);
       this.fc.cy = damp(this.fc.cy, target.cy, 4, dt);
-      this.fc.zoom = damp(this.fc.zoom, target.zoom, 3.2, dt);
+      this.fc.zoom = damp(this.fc.zoom, target.zoom, follow ? 1.8 : 3.2, dt);
+      if (follow) { // titik tidak boleh keluar layar, secepat apa pun putarannya
+        const max = Math.min(this.vw, this.vh) * 0.18 / (256 * 2 ** this.fc.zoom);
+        this.fc.cx = clamp(this.fc.cx, target.cx - max, target.cx + max);
+        this.fc.cy = clamp(this.fc.cy, target.cy - max, target.cy + max);
+      }
     }
     this._applyFc();
   }
