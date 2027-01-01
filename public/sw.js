@@ -1,7 +1,7 @@
 // jaringan dulu (supaya update langsung kepakai), cache hanya cadangan saat offline
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
   e.respondWith(caches.open('app-v1').then(async (c) => {
     try {
       const r = await fetch(e.request);

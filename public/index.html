@@ -13,8 +13,9 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23020610'/%3E%3Cpath d='M6 22c5-12 9 4 13-6s5-4 7-8' fill='none' stroke='%2364d2ff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/landing.css">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -37,45 +38,111 @@
 
   <!-- ===== beranda ===== -->
   <section id="menu">
-    <nav class="nav">
-      <div class="brand"><i></i>Time Traveler</div>
+    <nav class="nav" aria-label="Utama">
+      <div class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="9"/><path d="M7 22c5-12 9 4 13-6s4-4 5-7"/><circle cx="7" cy="22" r="2.2"/><circle cx="25" cy="9" r="2.2"/></svg><span>Time Traveler</span></div>
+      <div class="nav-links">
+        <button class="navlink" type="button" data-scroll="fitur">Fitur</button>
+        <button class="navlink" type="button" data-scroll="cara">Cara pakai</button>
+      </div>
       <div class="nav-right">
         <button class="glass capsule lens" data-open="tutorial">Tutorial</button>
         <button class="glass icon lens" data-open="settings" aria-label="Pengaturan">
-          <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
         </button>
       </div>
     </nav>
 
-    <div class="home glass">
-      <h1>Putar ulang perjalananmu.</h1>
-      <p class="lead" id="menuLead">Memuat…</p>
-
-      <div id="dataBox" class="hidden">
-        <div class="stats" id="menuChips"></div>
-        <button class="btn primary" id="btnCine"><svg viewBox="0 0 24 24" class="fill"><path d="M8 5v14l11-7z"/></svg>Putar sinematik</button>
-        <div class="duo">
-          <button class="btn" id="btnExplore">Jelajahi peta</button>
-          <button class="btn" id="btnRecordMenu">Unduh video</button>
-        </div>
+    <header class="hero">
+      <div id="scene" class="scene" aria-hidden="true">
+        <div class="layer" data-depth="0.06"><div class="shift" data-speed="0.12"><i class="stars"></i></div></div>
+        <div class="layer" data-depth="0.18"><div class="shift" data-speed="0.2"><i class="nebula a"></i><i class="nebula b"></i></div></div>
+        <div class="layer" data-depth="0.35"><div class="shift" data-speed="-0.06">
+          <svg class="orbit" viewBox="0 0 200 200"><ellipse cx="100" cy="100" rx="96" ry="34" transform="rotate(-18 100 100)"/><ellipse class="dash" cx="100" cy="100" rx="84" ry="84"/><circle cx="191" cy="70.4" r="2.6"/></svg>
+        </div></div>
+        <div class="layer" data-depth="0.7"><div class="shift" data-speed="-0.18">
+          <div class="chip c1"><b>+312 km</b><span>rute tergambar</span></div>
+          <div class="chip c2"><b>1440p</b><span>render 2K</span></div>
+        </div></div>
+        <div class="layer" data-depth="1.1"><div class="shift" data-speed="-0.3">
+          <div class="chip c3"><svg viewBox="0 0 64 28"><path d="M4 22c10-22 18 8 30-8s14-6 26-10"/></svg><span>video sinematik</span></div>
+        </div></div>
       </div>
 
-      <div id="emptyBox" class="hidden">
-        <button class="btn primary" id="btnPick">Pilih file Timeline</button>
-        <div class="duo">
-          <button class="btn" data-open="tutorial">Cara ambil filenya</button>
-          <button class="btn" id="btnContoh">Lihat contoh</button>
-        </div>
-        <p class="hint">Filenya dibaca di perangkatmu, tidak diunggah ke server web ini.</p>
-      </div>
+      <div class="hero-copy">
+        <p class="eyebrow" id="usagePill" hidden><i></i><span>Sudah digunakan <b data-count="total">0</b>×</span></p>
+        <h1>Putar ulang<br><em>perjalananmu.</em></h1>
+        <p class="sub">Linimasa Google Maps jadi video peta sinematik: bola bumi, satelit HD, rute bercahaya. Dibuat langsung di perangkatmu.</p>
 
-      <footer class="foot">
-        <button class="link" id="btnLoad">Ganti file</button>
+        <div class="home glass">
+          <p class="lead" id="menuLead">Memuat…</p>
+          <div id="dataBox" class="hidden">
+            <div class="stats" id="menuChips"></div>
+            <button class="btn primary" id="btnCine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>Putar sinematik</button>
+            <div class="duo">
+              <button class="btn" id="btnExplore">Jelajahi peta</button>
+              <button class="btn" id="btnRecordMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>Unduh video</button>
+            </div>
+          </div>
+          <div id="emptyBox" class="hidden">
+            <button class="btn primary" id="btnPick">Pilih file Timeline</button>
+            <div class="duo">
+              <button class="btn" data-open="tutorial">Cara ambil filenya</button>
+              <button class="btn" id="btnContoh">Lihat contoh</button>
+            </div>
+            <p class="hint">Filenya dibaca di perangkatmu, tidak diunggah ke server web ini.</p>
+          </div>
+          <div class="foot">
+            <button class="link" id="btnLoad">Ganti file</button>
+            <span id="dataNote"></span>
+          </div>
+          <p class="hint hidden" id="areaNote"></p>
+        </div>
+      </div>
+      <button class="cue" type="button" data-scroll="angka" aria-label="Lihat selengkapnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    </header>
+
+    <main class="page">
+      <section id="angka" class="proof reveal">
+        <div class="proof-main">
+          <b data-count="shown">0</b>
+          <span id="proofLabel">video diunduh di perangkat ini</span>
+          <small>Bertambah setiap kali sebuah video disimpan atau dibagikan.</small>
+        </div>
+        <div><b>1440p</b><span>resolusi tertinggi, mulai dari 240p</span></div>
+        <div><b>60<small>fps</small></b><span>gerak kamera yang mulus</span></div>
+        <div><b>0</b><span>file Timeline yang diunggah</span></div>
+      </section>
+
+      <section id="fitur" class="block">
+        <h2 class="reveal">Dibuat untuk ditonton ulang.</h2>
+        <div class="bento">
+          <article class="card wide reveal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><h3>Sinematik</h3><p>Mulai dari bola bumi, menukik ke satelit, lalu rutemu tergambar lengkap dengan nama kota dan odometer kilometer.</p></article>
+          <article class="card reveal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M10 9l5 3-5 3z"/></svg><h3>240p – 1440p</h3><p>Ringan untuk status, atau 2K untuk disimpan.</p></article>
+          <article class="card reveal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 16l10-10 3 3-10 10H6z"/></svg><h3>Watermark sendiri</h3><p>Ganti teksnya, geser, atau kosongkan.</p></article>
+          <article class="card reveal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><h3>Foto &amp; musik</h3><p>Foto muncul sesuai waktunya, musik ikut masuk ke video.</p></article>
+          <article class="card wide reveal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><h3>Privasi dijaga</h3><p>File diolah di browser. Yang keluar hanya permintaan peta, pencarian nama daerah (bisa dimatikan), dan hitungan +1 saat video diunduh.</p></article>
+        </div>
+      </section>
+
+      <section id="cara" class="block">
+        <h2 class="reveal">Tiga langkah.</h2>
+        <ol class="flow">
+          <li class="reveal"><em>1</em><h3>Ekspor Linimasa</h3><p>Ambil file JSON dari Google Maps di HP.</p><button class="link" type="button" data-open="tutorial">Lihat panduannya</button></li>
+          <li class="reveal"><em>2</em><h3>Pilih filenya</h3><p>Seret ke halaman atau pilih dari penyimpanan.</p></li>
+          <li class="reveal"><em>3</em><h3>Render &amp; simpan</h3><p>Pilih resolusi, tunggu sebentar, bagikan.</p></li>
+        </ol>
+      </section>
+
+      <section class="cta glass reveal">
+        <h2>Siap lihat sudah sejauh apa?</h2>
+        <button class="btn primary" type="button" data-scroll="top">Mulai sekarang</button>
+      </section>
+
+      <footer class="site-foot">
+        <span>Peta: <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless 2024 © EOX</a> (modified Copernicus Sentinel data, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>) · © Esri, Maxar, Earthstar Geographics · © OpenStreetMap contributors © CARTO</span>
         <a class="link" href="privasi.html">Privasi</a>
-        <span id="dataNote"></span>
       </footer>
-      <p class="hint hidden" id="areaNote"></p>
-    </div>
+    </main>
     <div id="dropHint"><div>Lepas file <b>Timeline</b> di sini</div></div>
   </section>
 
@@ -126,6 +193,8 @@
         <label>Warna garis</label>
         <div class="seg" id="segWarna"><span class="thumb"></span><button data-v="pelangi">Warni</button><button data-v="satu">Satu</button><button data-v="rgb">RGB</button><button data-v="waktu">Waktu</button></div>
         <div class="field" id="boxWarna"><span>Pilih warna</span><input type="color" id="warnaSatu"></div>
+        <label>Pendar garis</label>
+        <div class="seg" id="segPendar"><span class="thumb"></span><button data-v="mati">Mati</button><button data-v="lembut">Lembut</button><button data-v="sedang">Sedang</button></div>
         <label>Pembuka bola bumi</label>
         <div class="seg" id="segGlobe"><span class="thumb"></span><button data-v="nyala">Nyala</button><button data-v="mati">Mati</button></div>
         <label>Kamera mode Jelajah</label>
@@ -139,6 +208,7 @@
       </div>
       <div data-page="video">
         <div class="field"><span>Judul</span><input id="judul" placeholder="Judul perjalanan" maxlength="40"></div>
+        <div class="field"><span>Watermark</span><input id="wmText" placeholder="Kosong = tanpa" maxlength="24" autocomplete="off"></div>
         <label>Ukuran</label>
         <div class="seg" id="segRasio"><span class="thumb"></span><button data-v="layar">Layar</button><button data-v="9:16">9:16</button><button data-v="1:1">1:1</button></div>
         <label>Durasi</label>
@@ -146,7 +216,7 @@
         <div class="field"><span>Foto</span><input type="file" id="foto" accept="image/*" multiple></div>
         <div class="field"><span>Musik</span><input type="file" id="musik" accept="audio/*"></div>
         <p class="hint">Foto muncul sesuai waktu pengambilannya. Musik masuk ke video yang diunduh.</p>
-        <button class="btn primary" id="btnRecord">Unduh video</button>
+        <button class="btn primary" id="btnRecord">Buat video…</button>
       </div>
       <div data-page="filter">
         <div class="field"><span>Dari</span><input type="date" id="dari"></div>
@@ -181,7 +251,9 @@
     </div>
   </section>
 
-  <div id="loading" class="loading"><div class="spin"></div><div id="loadingText">Memuat…</div></div>
+  <div id="loading" class="loading" role="status">
+    <svg class="loader" viewBox="0 0 96 64" aria-hidden="true"><path class="ghost" d="M10 48C28 4 42 66 58 30S78 22 86 14"/><path class="run" pathLength="100" d="M10 48C28 4 42 66 58 30S78 22 86 14"/><circle cx="10" cy="48" r="4"/><circle class="end" cx="86" cy="14" r="4"/></svg>
+    <div id="loadingText">Memuat…</div></div>
   <div id="toast" role="status"></div>
   <input type="file" id="fileInput" accept=".json,application/json" hidden>
 
