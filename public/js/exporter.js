@@ -1,7 +1,7 @@
 // Ekspor video TANPA menunggu real-time: render frame demi frame, encode dengan WebCodecs, bungkus jadi MP4 (H.264) atau WebM (VP8).
 import { paintFrame } from './recorder.js';
 
-const FPS = 30;
+const FPS = 60;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // urutan percobaan: MP4/H.264 dulu, kalau encoder perangkat tidak cocok jatuh ke WebM/VP8
@@ -13,7 +13,7 @@ const KINDS = [
 export const exportSupported = () => typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 
 async function openSink(k, W, H) {
-  const cfg = { ...k.enc, width: W, height: H, bitrate: 5e6, framerate: FPS };
+  const cfg = { ...k.enc, width: W, height: H, bitrate: 8e6, framerate: FPS };
   try { if (!(await VideoEncoder.isConfigSupported(cfg)).supported) return null; } catch { return null; }
   const { Muxer, ArrayBufferTarget } = await import(k.lib);
   const opts = { target: new ArrayBufferTarget(), video: { ...k.mux, width: W, height: H, frameRate: FPS } };
@@ -70,7 +70,7 @@ export async function exportVideo({ mode, source, speed = 1, getHud, getAttribut
 
     const frame = new VideoFrame(out, { timestamp: Math.round((i * 1e6) / FPS) });
     while (sink.enc.encodeQueueSize > 8) await sleep(10);
-    sink.enc.encode(frame, { keyFrame: i === 1 || i % 90 === 0 });
+    sink.enc.encode(frame, { keyFrame: i === 1 || i % 120 === 0 });
     frame.close();
     if (i % 3 === 0) { onProgress(i / total); await sleep(0); }
   }
