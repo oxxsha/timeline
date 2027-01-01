@@ -39,7 +39,7 @@ export async function exportVideo({ mode, source, speed = 1, getHud, getAttribut
   const ctx = out.getContext('2d');
   const busy = () => layers().some((L) => L && (L.active > 0 || L.queue.length > 0));
   const step = speed / FPS;
-  const total = Math.ceil(mode.duration / step) + FPS; // +1 detik diam di akhir
+  const total = Math.ceil(mode.duration / step) + FPS * 4; // 4 detik kartu penutup
   let sink = null;
 
   mode.seekS(0);
@@ -51,7 +51,7 @@ export async function exportVideo({ mode, source, speed = 1, getHud, getAttribut
     let waited = false;
     for (let k = 0; k < 60 && busy(); k++) { waited = true; await sleep(50); }
     if (waited) { await sleep(320); mode.render(0); } // tile baru memudar masuk ~280 ms
-    paintFrame(ctx, source, W, H, getHud(), getAttribution());
+    paintFrame(ctx, source, W, H, getHud(i >= total - FPS * 4), getAttribution());
 
     if (!sink) { // frame pertama dipakai menguji encoder mana yang benar-benar menghasilkan file valid
       for (const k of KINDS) {

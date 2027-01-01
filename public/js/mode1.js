@@ -1,4 +1,5 @@
 import { style, paint } from './colors.js';
+import { drawVehicle, drawOverlays } from './extras.js';
 import { drawCities } from './cities.js';
 // MODE 1 — Replay 2D: peta satelit, jejak neon tergambar satu per satu, angka km kumulatif
 // (meniru rekaman layar referensi). Digambar dengan canvas 2D, tanpa library.
@@ -276,14 +277,16 @@ export class Mode1 {
       if (!done) { activeP = clamp((s - k.s0) / k.dur, 0, 1); continue; }
       if (s - k.s1 < 2) { recent.push(i); continue; }
       if (!this._visible(tr.bounds)) continue;
-      ctx.strokeStyle = tr.css; ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.28; // trip lama diredupkan
+      ctx.strokeStyle = tr.css; ctx.lineWidth = 1.8;
       this._trace(ctx, tr, null); ctx.stroke();
+      ctx.globalAlpha = 1;
     }
     // trip yang baru selesai: warna putih-mint memudar jadi warna aslinya
     for (const i of recent) {
       const tr = trips[i], w = 1 - clamp((s - sc[i].s1) / 2, 0, 1);
       const rgb = mixRgb(tr.rgb, WHITE_MINT, w * w);
-      ctx.strokeStyle = rgbCss(rgb, 0.95); ctx.lineWidth = 3;
+      ctx.strokeStyle = rgbCss(rgb, 0.28 + 0.67 * w); ctx.lineWidth = 1.8 + 1.4 * w;
       this._trace(ctx, tr, null); ctx.stroke();
     }
 
@@ -300,16 +303,17 @@ export class Mode1 {
       tripKm = tr.km * pe;
       if (activeP >= 0) {
         const upto = tr.indexAt(pe);
-        ctx.strokeStyle = 'rgba(235,255,250,0.98)'; ctx.lineWidth = 3.5;
+        ctx.strokeStyle = tr.css; ctx.lineWidth = 5;
         this._trace(ctx, tr, upto); ctx.stroke();
 
         const hx = (headX - this.cam.mx) * W + vw / 2, hy = (headY - this.cam.my) * W + vh / 2;
-        ctx.beginPath(); ctx.arc(hx, hy, 5, 0, Math.PI * 2);
-        ctx.fillStyle = '#fff'; ctx.fill();
-        ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.stroke();
+        const back = tr.at(Math.max(0, pe - 0.01)), front = tr.at(Math.min(1, pe + 0.01));
+        drawVehicle(ctx, hx, hy, Math.atan2(front[1] - back[1], front[0] - back[0]));
         if (tripKm >= 0.1) this._pill(ctx, hx, hy, '+' + fmtKm(tripKm) + ' km');
       }
     }
+
+    drawOverlays(this, ctx, m, headX, headY, vw, vh);
 
     // teks HUD
     const T = this.getT();

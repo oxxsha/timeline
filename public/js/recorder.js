@@ -26,6 +26,18 @@ export function paintFrame(ctx, source, W, H, h = {}, attribution = '') {
   const lines = wrap(ctx, attribution, W - 24 * u);
   lines.forEach((l, i) => ctx.fillText(l, W / 2, H - 10 * u - (lines.length - 1 - i) * 11 * u));
   ctx.shadowBlur = 0;
+  if (!h.end) return;
+  ctx.fillStyle = 'rgba(5,7,13,0.86)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#fff';
+  ctx.font = `700 ${22 * u}px Poppins, system-ui, sans-serif`;
+  ctx.fillText(h.end.judul || 'Perjalanan selesai', W / 2, H * 0.26, W - 32 * u);
+  h.end.rows.forEach(([big, small], i) => {
+    const y = H * 0.36 + i * 72 * u;
+    ctx.fillStyle = '#5eead4'; ctx.font = `700 ${34 * u}px Poppins, system-ui, sans-serif`; ctx.fillText(big, W / 2, y);
+    ctx.fillStyle = '#cbd5e1'; ctx.font = `500 ${12 * u}px Poppins, system-ui, sans-serif`; ctx.fillText(small, W / 2, y + 19 * u);
+  });
+  ctx.fillStyle = '#fff'; ctx.font = `600 ${12 * u}px Poppins, system-ui, sans-serif`;
+  ctx.fillText(attribution, W / 2, H - 24 * u, W - 24 * u);
 }
 
 // ---------- cadangan: rekam real-time lewat MediaRecorder (jika WebCodecs tidak ada) ----------

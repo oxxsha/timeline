@@ -4,6 +4,7 @@ import { parseTimeline } from './parse-timeline.js';
 import { buildModel } from './model.js';
 import { TileLayer, SOURCES } from './tiles.js';
 import { style, paint, saveStyle } from './colors.js';
+import { opts, setOpt, jumlahKota } from './extras.js';
 import { routeText, loadAreas } from './cities.js';
 import { Mode1 } from './mode1.js';
 import { recordingSupported, createRecorder } from './recorder.js';
@@ -273,7 +274,17 @@ async function exportRun() {
   try {
     const res = await exportVideo({
       mode, source, speed: app.speed,
-      getHud: () => ({ ...mode.hud(), route: routeText(app.model, mode.getT()) }),
+      getHud: (selesai) => {
+        const st = app.model.stats;
+        return {
+          ...mode.hud(), route: routeText(app.model, mode.getT()),
+          end: selesai && {
+            judul: opts.judul,
+            rows: [[group(st.totalKm) + ' km', 'total jarak'], [String(jumlahKota(app.model)), 'kota dilewati'],
+              [fmtKm(st.longestKm) + ' km', 'perjalanan terjauh'], [String(st.activeDays), 'hari aktif']],
+          },
+        };
+      },
       getAttribution: videoCredit,
       layers: () => (id === 1 ? [app.layers2d.base, app.layers2d.detail, app.layers2d.labels] : []),
       onProgress: (p) => { pct.textContent = Math.round(p * 100) + '%'; },
@@ -329,7 +340,7 @@ function onFinish() {
   const st = app.model.stats;
   el.finishBig.textContent = group(st.totalKm) + ' km';
   el.finishGrid.innerHTML = '';
-  for (const [b, t] of [[st.nTrips, 'perjalanan'], [st.activeDays, 'hari aktif'], [fmtKm(st.longestKm) + ' km', 'terpanjang']]) {
+  for (const [b, t] of [[st.nTrips, 'perjalanan'], [st.activeDays, 'hari aktif'], [fmtKm(st.longestKm) + ' km', 'terpanjang'], [jumlahKota(app.model), 'kota']]) {
     const d = document.createElement('div');
     d.innerHTML = `<b>${b}</b>${t}`;
     el.finishGrid.appendChild(d);
@@ -370,6 +381,20 @@ function frame(now) {
 
 // ---------- event ----------
 function bind() {
+  {
+    const panel = document.getElementById('panelTitik');
+    const judul = document.createElement('input');
+    judul.placeholder = 'Judul perjalanan'; judul.maxLength = 40; judul.value = opts.judul;
+    judul.style.cssText = 'padding:12px;border-radius:14px;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:16px';
+    judul.oninput = () => setOpt('judul', judul.value.trim());
+    judul.onkeydown = (e) => e.stopPropagation(); // spasi tidak memicu putar/jeda
+    const v = document.createElement('button');
+    v.style.padding = '14px';
+    const tulis = () => { v.textContent = 'Kendaraan: ' + (opts.kendaraan === 'mobil' ? 'Mobil' : 'Motor'); };
+    v.onclick = () => { setOpt('kendaraan', opts.kendaraan === 'mobil' ? 'motor' : 'mobil'); tulis(); };
+    tulis();
+    panel.append(v, judul);
+  }
   const $id = (i) => document.getElementById(i);
   const label = () => { $id('optPeta').textContent = el.btnBasemap.textContent; $id('optKamera').textContent = el.btnCam.textContent; };
   $id('btnTitik').onclick = () => { label(); $id('panelTitik').classList.toggle('hidden'); $id('panelWarna').classList.add('hidden'); };
