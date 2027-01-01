@@ -218,9 +218,11 @@ function closeMenu() {
   el.hud.classList.remove('hidden');
   el.controls.classList.remove('hidden');
   el.btnDownload.classList.remove('hidden');
+  document.getElementById('btnWarna').classList.remove('hidden');
 }
 
 async function openMenu() {
+  for (const id of ['btnWarna', 'panelWarna']) document.getElementById(id).classList.add('hidden');
   app.menuOpen = true; app.attract = true;
   setPlaying(false);
   el.menu.classList.remove('hidden');
@@ -370,13 +372,17 @@ function frame(now) {
 function bind() {
   const pick = document.getElementById('warna'), col = document.getElementById('warnaSatu');
   pick.value = style.mode; col.value = style.color;
-  const change = () => {
+  const change = async () => {
     style.mode = pick.value; style.color = col.value; saveStyle();
-    if (app.model) paint(app.model);
-    for (const id of [2, 3]) if (app.modes[id]) { app.modes[id].dispose(); delete app.modes[id]; }
+    if (!app.model) return;
+    paint(app.model);
+    const cur = app.cur, T = cur > 1 && app.modes[cur] ? app.modes[cur].getT() : null;
+    for (const id of [2, 3]) if (app.modes[id]) { app.modes[id].leave(); app.modes[id].dispose(); delete app.modes[id]; }
+    if (T != null && await activate(cur)) app.modes[cur].seekT(T);
   };
   pick.onchange = change;
-  col.oninput = () => { pick.value = 'satu'; change(); };
+  col.onchange = () => { pick.value = 'satu'; change(); };
+  document.getElementById('btnWarna').onclick = () => document.getElementById('panelWarna').classList.toggle('hidden');
   $$('.card').forEach((c) => c.addEventListener('click', () => startMode(+c.dataset.mode)));
   $$('button', el.modeSwitch).forEach((b) => b.addEventListener('click', async () => {
     const id = +b.dataset.mode;

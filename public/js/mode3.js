@@ -88,16 +88,16 @@ export class Mode3 {
         pts.push(F.wx(tr.xy[j * 2]), y0, F.wz(tr.xy[j * 2 + 1]));
         tt.push(nOf(tr.a + tr.u[j] * (tr.b - tr.a)));
       }
-      core.push({ pts, t: tt, rgb: tr.rgb, r: 0.026 * S });
+      core.push({ pts, t: tt, rgb: tr.rgb, r: 0.03 * S });
       halo.push({ pts, t: tt, rgb: tr.rgb, r: 0.075 * S });
     }
-    this.matCore = trailMaterial(THREE, { alpha: 0.95, ghost: 0, fade: 0.45, head: 1, ageScale: 500 });
+    this.matCore = trailMaterial(THREE, { alpha: 1, ghost: 0, fade: 0.85, head: 1, ageScale: 500 });
     this.matHalo = trailMaterial(THREE, { alpha: 0.2, ghost: 0, fade: 0.4, head: 1.6, ageScale: 500 });
     const mCore = new THREE.Mesh(makeTubeGeometry(THREE, buildTubeArrays(core, 5)), this.matCore);
     const mHalo = new THREE.Mesh(makeTubeGeometry(THREE, buildTubeArrays(halo, 4)), this.matHalo);
     mCore.frustumCulled = false; mHalo.frustumCulled = false;
     mHalo.renderOrder = 1; mCore.renderOrder = 2;
-    scene.add(mHalo, mCore);
+    scene.add(mCore);
 
     // penanda tempat
     const glow = (this.glowTex = glowTexture(THREE));
@@ -110,28 +110,25 @@ export class Mode3 {
       ring.position.set(F.wx(p.x), 0.03 * S, F.wz(p.y));
       scene.add(ring);
       if (p.kind !== 'other') {
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.02 * S, 0.02 * S, 1.6 * S, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-        beam.position.set(F.wx(p.x), 0.8 * S, F.wz(p.y));
-        scene.add(beam);
       }
     }
 
-    this.showCities = citySprites(THREE, scene, model, F, 0.42 * S);
+    this.showCities = citySprites(THREE, scene, model, F, 0.052);
 
     // kepala jejak
     this.head = new THREE.Group();
     const hs = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xb8fff2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-    hs.scale.set(1.5 * S, 1.5 * S, 1);
+    hs.scale.set(0.45 * S, 0.45 * S, 1);
     this.headSprite = hs;
     const core2 = new THREE.Mesh(new THREE.SphereGeometry(0.05 * S, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.014 * S, 0.014 * S, 1.8 * S, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x8ffbe6, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     pillar.position.y = 0.9 * S;
-    this.head.add(hs, core2, pillar);
+    this.head.add(hs, core2);
     scene.add(this.head);
 
     this.pool = new THREE.Mesh(new THREE.PlaneGeometry(2.4 * S, 2.4 * S), new THREE.MeshBasicMaterial({ map: glow, color: 0x5eead4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     this.pool.rotation.x = -Math.PI / 2;
-    scene.add(this.pool);
+    this.pool.visible = false;
 
     // garis kecepatan time-warp (anak kamera)
     {
@@ -261,14 +258,14 @@ export class Mode3 {
     // ---- kepala jejak + kolam cahaya ----
     const pulse = 1 + 0.14 * Math.sin(performance.now() / 180);
     this.head.position.set(hx, 0.05 * S, hz);
-    this.headSprite.scale.set(1.5 * S * pulse * (1 + wp * 0.8), 1.5 * S * pulse * (1 + wp * 0.8), 1);
+    this.headSprite.scale.set(0.45 * S * pulse, 0.45 * S * pulse, 1);
     this.pool.position.set(hx, 0.025 * S, hz);
 
     // ---- garis kecepatan ----
     const fx = moving ? 0.2 : wp;
     this.stkLines.visible = fx > 0.02;
     if (this.stkLines.visible) {
-      this.stkMat.opacity = clamp(fx * 0.95, 0, 0.9);
+      this.stkMat.opacity = clamp(fx * 0.3, 0, 0.3);
       const k = this.stk, pos = this.stkPos, speed = (3 + 40 * fx) * S;
       for (let i = 0; i < this.stkN; i++) {
         k.z[i] -= speed * dt;
@@ -289,7 +286,7 @@ export class Mode3 {
     const sky = [0, 1, 2].map((i) => lerp(SKY_NIGHT[i], SKY_DAY[i], day) + SKY_DAWN[i] * dawn);
     this.scene.background.setRGB(sky[0], sky[1], sky[2]);
     this.scene.fog.color.setRGB(sky[0], sky[1], sky[2]);
-    this.ground.setBrightness(0.4 + 0.6 * day + 0.08 * dawn);
+    this.ground.setBrightness(0.85 + 0.15 * day);
     this.stars.material.opacity = 0.12 + 0.5 * (1 - day);
 
     this.ground.tick();

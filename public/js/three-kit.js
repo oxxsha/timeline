@@ -101,11 +101,11 @@ void main() {
   float age = max(uNow - vT, 0.0);
   float recency = mix(1.0, uFade, smoothstep(0.0, 0.2, age));
   float head = exp(-age * uAgeScale) * uHead;
-  vec3 c = vColor * (0.9 + head * 1.4) + vec3(head * 0.35);
+  vec3 c = vColor * (0.95 + head * 0.15) + vec3(head * 0.2);
   float a = uAlpha * mix(uGhost, recency, past);
   vec3 k = vec3(0.57735);
   c = max(c * cos(uHue) + cross(k, c) * sin(uHue) + k * dot(k, c) * (1.0 - cos(uHue)), 0.0);
-  gl_FragColor = vec4(pow(c, vec3(2.2)), a);
+  gl_FragColor = vec4(c, a);
 }`;
 
 export function trailMaterial(THREE, { alpha = 1, ghost = 0.06, fade = 0.8, head = 1, ageScale = 90 } = {}) {
@@ -119,7 +119,7 @@ export function trailMaterial(THREE, { alpha = 1, ghost = 0.06, fade = 0.8, head
     fragmentShader: TRAIL_FRAG,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
     side: THREE.DoubleSide,
   });
 }
@@ -148,8 +148,8 @@ export function labelSprite(THREE, text, { color = '#ffffff', height = 1, opacit
   x.font = '600 58px Poppins, system-ui, sans-serif';
   x.textAlign = 'center'; x.textBaseline = 'middle';
   x.lineWidth = 10; x.strokeStyle = 'rgba(0,0,0,0.75)'; x.lineJoin = 'round';
-  x.strokeText(text, 256, 66);
-  x.fillStyle = color; x.fillText(text, 256, 66);
+  x.strokeText(text, 256, 66, 496);
+  x.fillStyle = color; x.fillText(text, 256, 66, 496);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, opacity, fog: false });
@@ -165,6 +165,7 @@ export function citySprites(THREE, scene, model, F, height) {
     const s = labelSprite(THREE, c.name, { height: h });
     s.position.set(F.wx(c.x), h * 0.7, F.wz(c.y));
     s.material.depthTest = false; s.renderOrder = 5;
+    s.material.sizeAttenuation = false; // ukuran label tetap di layar, dekat atau jauh
     scene.add(s);
     return { s, T };
   };

@@ -19,21 +19,21 @@ export class Mode2 {
     this.model = model;
     const F = (this.F = makeFrame(model));
     const t0 = model.t0, span = Math.max(1, model.t1 - model.t0);
-    const H = (this.H = clamp(0.72 * Math.max(F.Wk, F.Dk), 12, 40));
+    const H = (this.H = 0.3);
     const yOf = (T) => ((T - t0) / span) * H;
     const nOf = (T) => (T - t0) / span;
     this.yOf = yOf; this.nOf = nOf;
 
     const scene = (this.scene = new THREE.Scene());
     scene.background = new THREE.Color(0x04060d);
-    scene.fog = new THREE.FogExp2(0x04060d, 0.0032);
+    scene.fog = null;
     const camera = (this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 2500));
-    const radius = Math.max(F.Wk, F.Dk) * 1.5 + H * 0.4;
+    const radius = Math.max(F.Wk, F.Dk) * 1.05;
     this.orbit = new OrbitLite(camera, this.host.renderer.domElement, {
-      target: [0, H * 0.42, 0], theta: 0.62, phi: 1.02, radius, minR: 8, maxR: radius * 3.2, autoRotate: 0.07,
+      target: [0, H * 0.42, 0], theta: 0.62, phi: 0.72, radius, minR: 8, maxR: radius * 3.2, autoRotate: 0.07,
     });
 
-    this.showCities = citySprites(THREE, scene, model, F, 1.3);
+    this.showCities = citySprites(THREE, scene, model, F, 0.032);
 
     // ---- tanah ----
     this.ground = createGround(THREE, this.app, host, F);
@@ -60,49 +60,22 @@ export class Mode2 {
         pts.push(F.wx(tr.xy[j * 2]), yOf(T), F.wz(tr.xy[j * 2 + 1]));
         tt.push(nOf(T));
       }
-      core.push({ pts, t: tt, rgb: tr.rgb, r: 0.05 });
+      core.push({ pts, t: tt, rgb: tr.rgb, r: 0.0022 * Math.max(F.Wk, F.Dk) });
       halo.push({ pts, t: tt, rgb: tr.rgb, r: 0.2 });
     }
-    for (const v of model.visits) {
-      const p = v.place;
-      const x = F.wx(p.x), z = F.wz(p.y);
-      const ya = yOf(v.a), yb = Math.max(yOf(v.b), ya + 0.04);
-      const rgb = KIND_RGB[p.kind] || KIND_RGB.other;
-      const w = p.kind === 'home' ? 0.17 : p.kind === 'work' ? 0.15 : 0.08;
-      core.push({ pts: [x, ya, z, x, yb, z], t: [nOf(v.a), nOf(v.b)], rgb, r: w });
-      halo.push({ pts: [x, ya, z, x, yb, z], t: [nOf(v.a), nOf(v.b)], rgb, r: w * 3.4 });
-    }
-    this.matCore = trailMaterial(THREE, { alpha: 0.95, ghost: 0.1, fade: 0.8, head: 1, ageScale: 90 });
+    this.matCore = trailMaterial(THREE, { alpha: 1, ghost: 0, fade: 0.8, head: 1, ageScale: 90 });
     this.matHalo = trailMaterial(THREE, { alpha: 0.16, ghost: 0.05, fade: 0.8, head: 1.5, ageScale: 90 });
     const mCore = new THREE.Mesh(makeTubeGeometry(THREE, buildTubeArrays(core, 5)), this.matCore);
     const mHalo = new THREE.Mesh(makeTubeGeometry(THREE, buildTubeArrays(halo, 4)), this.matHalo);
     mCore.renderOrder = 2; mHalo.renderOrder = 1;
     mCore.frustumCulled = false; mHalo.frustumCulled = false;
-    scene.add(mHalo, mCore);
+    scene.add(mCore);
 
-    // ---- penggaris waktu: bingkai mingguan + sumbu vertikal + label ----
-    const frameMat = new THREE.LineBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.1, depthWrite: false });
     const rect = (y) => {
       const g = new THREE.BufferGeometry();
-      const hx = F.Wk / 2, hz = F.Dk / 2;
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-hx, y, -hz, hx, y, -hz, hx, y, hz, -hx, y, hz]), 3));
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, y, 0, 0, y, 0]), 3));
       return g;
     };
-    const tz = model.tz;
-    const midnight = t0 - (((t0 + tz * 60) % 86400) + 86400) % 86400;
-    let first = midnight + 86400; // hari pertama setelah awal data
-    for (let T = first; T < model.t1; T += 30 * 86400) {
-      const y = yOf(T);
-      scene.add(new THREE.LineLoop(rect(y), frameMat));
-      const lab = labelSprite(THREE, fmtDateShort(T, tz), { height: 1.15 * clamp(F.Wk / 36, 0.8, 1.6), color: '#a7f3e6', opacity: 0.85 });
-      lab.position.set(-F.Wk / 2 - 2.6, y, F.Dk / 2 + 0.6);
-      scene.add(lab);
-    }
-    {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-F.Wk / 2, 0, F.Dk / 2, -F.Wk / 2, H, F.Dk / 2]), 3));
-      scene.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.35 })));
-    }
 
     // ---- penanda tempat di tanah ----
     const glow = (this.glowTex = glowTexture(THREE));
@@ -177,27 +150,20 @@ export class Mode2 {
     this.beamArr[3] = hx; this.beamArr[4] = yNow; this.beamArr[5] = hz;
     this.beamGeo.attributes.position.needsUpdate = true;
     const pulse = 1 + 0.12 * Math.sin(performance.now() / 260);
-    this.headSprite.scale.set(3.2 * pulse, 3.2 * pulse, 1);
+    const hs = 0.035 * Math.max(F.Wk, F.Dk) * pulse;
+    this.headSprite.scale.set(hs, hs, 1);
+    this.nowFrame.visible = this.nowPlane.visible = this.beam.visible = this.shadow.visible = this.headCore.visible = true;
+    this.nowFrame.visible = this.nowPlane.visible = this.beam.visible = this.shadow.visible = false;
 
     this.orbit.update(dt);
     this.ground.tick();
 
-    // label waktu mengambang di sebelah kepala
-    const v = this._v.set(hx, yNow, hz).project(this.camera);
-    const tag = this.app.el.nowtag;
-    if (v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1) {
-      tag.classList.remove('hidden');
-      const w = this.host.container.clientWidth, h = this.host.container.clientHeight;
-      tag.style.left = (v.x * 0.5 + 0.5) * w + 'px';
-      tag.style.top = (-v.y * 0.5 + 0.5) * h + 'px';
-      const txt = fmtDateShort(T, m.tz) + ' · ' + fmtClock(T, m.tz);
-      if (tag.textContent !== txt) tag.textContent = txt;
-    } else tag.classList.add('hidden');
+    this.app.el.nowtag.classList.add('hidden');
 
     this.showCities(T);
     style.hue.value = style.mode === 'rgb' ? this.s * 1.05 : 0;
     this.host.render(this.scene, this.camera);
-    this._hud = { title: fmtDate(T, m.tz), sub: `${fmtClock(T, m.tz)} · ${group(m.kmAt(T))} km` };
+    this._hud = { title: `${group(m.kmAt(T))} km`, sub: `${fmtDate(T, m.tz)} · ${fmtClock(T, m.tz)}` };
   }
 
   dispose() {

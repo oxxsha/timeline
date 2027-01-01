@@ -31,16 +31,8 @@ export async function createHost(app) {
     e.preventDefault();
     app.toast('Konteks WebGL hilang. Muat ulang halaman untuk melanjutkan mode 3D.', 8000);
   });
-  const add = (p) => import(`three/addons/postprocessing/${p}.js`);
-  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] =
-    await Promise.all(['EffectComposer', 'RenderPass', 'UnrealBloomPass', 'OutputPass'].map(add));
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
-  const pass = new RenderPass(null, null);
-  composer.addPass(pass);
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.75, 0.5, 0.55));
-  composer.addPass(new OutputPass());
   const host = {
-    render(scene, camera) { pass.scene = scene; pass.camera = camera; composer.render(); },
+    render(scene, camera) { renderer.render(scene, camera); },
     THREE, renderer, container,
     maxTex: renderer.capabilities.maxTextureSize || 4096,
     aniso: renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1,
@@ -49,7 +41,6 @@ export async function createHost(app) {
       if (w && h) {
         const pr = app.exportScale || Math.min(window.devicePixelRatio || 1, 2);
         renderer.setPixelRatio(pr); renderer.setSize(w, h, false);
-        composer.setPixelRatio(pr); composer.setSize(w, h);
       }
       return [w || 1, h || 1];
     },
