@@ -149,47 +149,99 @@
   <div id="backdrop" class="hidden"></div>
   <section id="settings" class="drawer glass hidden" role="dialog" aria-label="Pengaturan">
     <div class="drawer-head"><h2>Pengaturan</h2><button class="x" data-close aria-label="Tutup">✕</button></div>
-    <div class="seg" id="segTab">
-      <span class="thumb"></span>
-      <button data-v="tampilan">Tampilan</button><button data-v="video">Video</button><button data-v="filter">Filter</button>
-    </div>
+    <div class="seg" id="segTab"><span class="thumb"></span><button type="button" data-v="garis">Garis</button><button type="button" data-v="peta">Peta</button><button type="button" data-v="video">Video</button><button type="button" data-v="privasi">Privasi</button><button type="button" data-v="data">Data</button></div>
     <div class="drawer-body">
-      <div data-page="tampilan">
-        <label>Peta</label>
-        <div class="seg" id="segPeta"><span class="thumb"></span><button data-v="sat">Satelit HD</button><button data-v="dark">Gelap</button><button data-v="none">Polos</button></div>
-        <label>Warna garis</label>
-        <div class="seg" id="segWarna"><span class="thumb"></span><button data-v="pelangi">Warni</button><button data-v="satu">Satu</button><button data-v="rgb">RGB</button><button data-v="waktu">Waktu</button></div>
-        <div class="field" id="boxWarna"><span>Pilih warna</span><input type="color" id="warnaSatu"></div>
-        <label>Pendar garis</label>
-        <div class="seg" id="segPendar"><span class="thumb"></span><button data-v="mati">Mati</button><button data-v="lembut">Lembut</button><button data-v="sedang">Sedang</button></div>
-        <label>Pembuka bola bumi</label>
-        <div class="seg" id="segGlobe"><span class="thumb"></span><button data-v="nyala">Nyala</button><button data-v="mati">Mati</button></div>
-        <label>Kamera mode Jelajah</label>
-        <div class="seg" id="segKamera"><span class="thumb"></span><button data-v="all">Semua rute</button><button data-v="follow">Ikuti</button></div>
-        <label>Kendaraan mode Jelajah</label>
-        <div class="seg" id="segKendaraan"><span class="thumb"></span><button data-v="motor">Motor</button><button data-v="mobil">Mobil</button></div>
-        <label>Nama daerah dari OpenStreetMap</label>
-        <div class="seg" id="segDaerah"><span class="thumb"></span><button data-v="nyala">Nyala</button><button data-v="mati">Mati</button></div>
-        <p class="hint">Saat nyala, titik rutemu dikirim ke nominatim.openstreetmap.org untuk dicari nama daerahnya.</p>
-        <button class="btn danger" id="btnHapus">Hapus data tersimpan</button>
+      <div data-page="garis">
+        <canvas id="pratinjau" class="pratinjau" aria-label="Pratinjau garis"></canvas>
+        <section class="grup">
+          <h3>Gaya garis</h3>
+          <div class="pilih lima" id="pilihGaris" role="radiogroup" aria-label="Gaya garis"></div>
+          <label>Pendar</label>
+          <div class="seg" id="segPendar"><span class="thumb"></span><button type="button" data-v="mati">Mati</button><button type="button" data-v="lembut">Lembut</button><button type="button" data-v="sedang">Sedang</button></div>
+        </section>
+        <section class="grup">
+          <h3>Warna jalur <em id="namaWarna"></em></h3>
+          <div class="field" id="boxWarna"><span id="labelWarna">Pilih warna</span><span class="dua"><input type="color" id="warnaSatu" aria-label="Warna pertama"><input type="color" id="warnaDua" aria-label="Warna kedua"></span></div>
+          <div id="pilihWarna"></div>
+        </section>
       </div>
+
+      <div data-page="peta">
+        <section class="grup">
+          <h3>Tampilan peta</h3>
+          <div class="seg" id="segPeta"><span class="thumb"></span><button type="button" data-v="sat">Satelit HD</button><button type="button" data-v="dark">Gelap</button><button type="button" data-v="none">Polos</button></div>
+          <label>Pembuka bola bumi</label>
+          <div class="seg" id="segGlobe"><span class="thumb"></span><button type="button" data-v="nyala">Nyala</button><button type="button" data-v="mati">Mati</button></div>
+        </section>
+        <section class="grup">
+          <h3>Mode Jelajah</h3>
+          <label>Kamera</label>
+          <div class="seg" id="segKamera"><span class="thumb"></span><button type="button" data-v="all">Semua rute</button><button type="button" data-v="follow">Ikuti</button></div>
+          <label>Kendaraan</label>
+          <div class="seg" id="segKendaraan"><span class="thumb"></span><button type="button" data-v="motor">Motor</button><button type="button" data-v="mobil">Mobil</button></div>
+        </section>
+      </div>
+
       <div data-page="video">
-        <div class="field"><span>Judul</span><input id="judul" placeholder="Judul perjalanan" maxlength="40"></div>
-        <div class="field"><span>Watermark</span><input id="wmText" placeholder="Kosong = tanpa" maxlength="24" autocomplete="off"></div>
-        <label>Ukuran</label>
-        <div class="seg" id="segRasio"><span class="thumb"></span><button data-v="layar">Layar</button><button data-v="9:16">9:16</button><button data-v="1:1">1:1</button></div>
-        <label>Durasi</label>
-        <div class="seg" id="segDurasi"><span class="thumb"></span><button data-v="0">Otomatis</button><button data-v="15">15 dtk</button><button data-v="30">30 dtk</button><button data-v="60">60 dtk</button></div>
-        <div class="field"><span>Foto</span><input type="file" id="foto" accept="image/*" multiple></div>
-        <div class="field"><span>Musik</span><input type="file" id="musik" accept="audio/*"></div>
-        <p class="hint">Foto muncul sesuai waktu pengambilannya. Musik masuk ke video yang diunduh.</p>
+        <section class="grup">
+          <h3>Teks</h3>
+          <div class="field"><span>Judul</span><input id="judul" placeholder="Judul perjalanan" maxlength="40"></div>
+          <div class="field"><span>Watermark</span><input id="wmText" placeholder="Kosong = tanpa" maxlength="24" autocomplete="off"></div>
+        </section>
+        <section class="grup">
+          <h3>Format</h3>
+          <label>Ukuran</label>
+          <div class="seg" id="segRasio"><span class="thumb"></span><button type="button" data-v="layar">Layar</button><button type="button" data-v="9:16">9:16</button><button type="button" data-v="1:1">1:1</button></div>
+          <label>Durasi</label>
+          <div class="seg" id="segDurasi"><span class="thumb"></span><button type="button" data-v="0">Otomatis</button><button type="button" data-v="15">15 dtk</button><button type="button" data-v="30">30 dtk</button><button type="button" data-v="60">60 dtk</button></div>
+        </section>
+        <section class="grup">
+          <h3>Outro</h3>
+          <div class="pilih dua-kolom" id="pilihOutro" role="radiogroup" aria-label="Outro"></div>
+          <p class="hint" id="ketOutro"></p>
+          <button class="btn" type="button" id="btnLihatOutro">Lihat outro</button>
+        </section>
+        <section class="grup">
+          <h3>Media</h3>
+          <div class="field"><span>Foto</span><input type="file" id="foto" accept="image/*" multiple></div>
+          <div class="field"><span>Musik</span><input type="file" id="musik" accept="audio/*"></div>
+          <p class="hint">Foto muncul sesuai waktu pengambilannya. Musik masuk ke video yang diunduh.</p>
+        </section>
         <button class="btn primary" id="btnRecord">Buat video…</button>
       </div>
-      <div data-page="filter">
-        <div class="field"><span>Dari</span><input type="date" id="dari"></div>
-        <div class="field"><span>Sampai</span><input type="date" id="sampai"></div>
-        <button class="btn primary" id="btnSaring">Terapkan tanggal</button>
-        <button class="btn" id="btnSemua">Tampilkan semua</button>
+
+      <div data-page="privasi">
+        <section class="grup">
+          <h3>Sensor lokasi</h3>
+          <div class="seg" id="segSensor"><span class="thumb"></span><button type="button" data-v="mati">Mati</button><button type="button" data-v="rumah">Rumah</button><button type="button" data-v="kerja">+ Kerja</button><button type="button" data-v="semua">Singgah</button></div>
+          <p class="hint" id="ketSensor"></p>
+          <div id="boxSensor">
+            <div class="field kolom"><span>Radius sensor <b id="nilaiRadius"></b></span><input type="range" id="radius" min="0" max="9" step="1" aria-label="Radius sensor"></div>
+            <label>Tampilan area sensor</label>
+            <div class="seg" id="segBlur"><span class="thumb"></span><button type="button" data-v="nyala">Diburamkan</button><button type="button" data-v="mati">Rute dipotong saja</button></div>
+            <p class="hint">Titik di dalam radius dibuang dari video, peta, dan nama daerah. Pusat area sengaja digeser acak supaya lingkarannya tidak menunjuk rumahmu. File asli di perangkat tidak diubah.</p>
+          </div>
+        </section>
+        <section class="grup">
+          <h3>Nama daerah</h3>
+          <div class="seg" id="segDaerah"><span class="thumb"></span><button type="button" data-v="nyala">Nyala</button><button type="button" data-v="mati">Mati</button></div>
+          <p class="hint">Saat nyala, titik rutemu (di luar area sensor) dikirim ke nominatim.openstreetmap.org untuk dicari nama daerahnya.</p>
+        </section>
+      </div>
+
+      <div data-page="data">
+        <section class="grup">
+          <h3>Saring tanggal</h3>
+          <div class="field"><span>Dari</span><input type="date" id="dari"></div>
+          <div class="field"><span>Sampai</span><input type="date" id="sampai"></div>
+          <button class="btn primary" id="btnSaring">Terapkan tanggal</button>
+          <button class="btn" id="btnSemua">Tampilkan semua</button>
+        </section>
+        <section class="grup">
+          <h3>File</h3>
+          <button class="btn" id="btnGanti">Ganti file Timeline</button>
+          <button class="btn danger" id="btnHapus">Hapus data tersimpan</button>
+        </section>
       </div>
     </div>
   </section>
