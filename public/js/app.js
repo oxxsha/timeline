@@ -3,6 +3,7 @@ import { $, $$, clamp, group, fmtDate, fmtKm } from './util.js';
 import { parseTimeline } from './parse-timeline.js';
 import { buildModel } from './model.js';
 import { TileLayer, SOURCES } from './tiles.js';
+import { routeText } from './cities.js';
 import { Mode1 } from './mode1.js';
 import { recordingSupported, createRecorder } from './recorder.js';
 import { exportSupported, exportVideo } from './exporter.js';
@@ -70,7 +71,7 @@ function buildLayers2d() {
     };
     app.layers2d.base = L;
   } else app.layers2d.base = null;
-  app.layers2d.labels = app.basemap !== 'none' ? new TileLayer(SOURCES.cartoLabels, { cors: true }) : null;
+  app.layers2d.labels = null; // diganti label kota yang dilewati (cities.js)
   // citra Esri hanya sebagai detail tambahan saat zoom dekat (EOX berhenti di zoom 14)
   app.layers2d.detail = src === SOURCES.eox ? new TileLayer(SOURCES.esri, { cors: true }) : null;
   el.attrib.textContent = [src && src.attribution, app.layers2d.detail && SOURCES.esri.attribution, app.layers2d.labels && SOURCES.cartoLabels.attribution].filter(Boolean).join(' · ');
@@ -247,10 +248,12 @@ async function exportRun() {
   document.body.appendChild(box);
   const pct = box.querySelector('#expPct');
   exporting = true; app.busy = true; setPlaying(false);
+  app.exportScale = Math.max(1, 1080 / source.clientWidth); // render asli 1080 px
+  mode.resize();
   try {
     const res = await exportVideo({
       mode, source, speed: app.speed,
-      getHud: () => mode.hud(),
+      getHud: () => ({ ...mode.hud(), route: routeText(app.model, mode.getT()) }),
       getAttribution: videoCredit,
       layers: () => (id === 1 ? [app.layers2d.base, app.layers2d.detail, app.layers2d.labels] : []),
       onProgress: (p) => { pct.textContent = Math.round(p * 100) + '%'; },
@@ -261,6 +264,7 @@ async function exportRun() {
     console.error(e);
     toast('Gagal membuat video: ' + (e && e.message ? e.message : e), 7000);
   } finally {
+    app.exportScale = 0; mode.resize();
     box.remove(); exporting = false; app.busy = false; app.attract = app.menuOpen;
   }
 }

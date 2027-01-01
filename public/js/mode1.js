@@ -1,3 +1,4 @@
+import { drawCities } from './cities.js';
 // MODE 1 — Replay 2D: peta satelit, jejak neon tergambar satu per satu, angka km kumulatif
 // (meniru rekaman layar referensi). Digambar dengan canvas 2D, tanpa library.
 import { clamp, lerp, damp, easeInOut, rgbCss, mixRgb, group, fmtKm, fmtMonthYear } from './util.js';
@@ -78,7 +79,7 @@ export class Mode1 {
     const c = this.canvas;
     const w = c.clientWidth, h = c.clientHeight;
     if (!w || !h) return;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = this.app.exportScale || Math.min(window.devicePixelRatio || 1, 2);
     this.vw = w; this.vh = h;
     c.width = Math.round(w * this.dpr);
     c.height = Math.round(h * this.dpr);
@@ -275,6 +276,8 @@ export class Mode1 {
       ctx.strokeStyle = rgbCss(rgb, 0.95); ctx.lineWidth = 3;
       this._trace(ctx, tr, null); ctx.stroke();
     }
+
+    drawCities(ctx, m, this.getT(), this.cam, W, vw, vh);
 
     // trip yang sedang berjalan + kepala
     let total = idx >= 0 ? trips[idx].cumBefore + (activeP < 0 ? trips[idx].km : trips[idx].km * easeInOut(activeP)) : 0;

@@ -1,6 +1,7 @@
 // Perkakas bersama untuk Mode 2 & 3 (three.js): tabung bercahaya, shader jejak, kontrol orbit,
 // sprite label/cahaya, dan tanah bertekstur peta. Matematika berat memakai angka biasa, bukan kelas three.
 import { clamp } from './util.js';
+import { passedCities } from './cities.js';
 import { GroundCanvas, TileLayer, SOURCES } from './tiles.js';
 
 // ---------- bingkai dunia: koordinat Mercator -> kilometer di sekitar pusat data ----------
@@ -100,7 +101,7 @@ void main() {
   float head = exp(-age * uAgeScale) * uHead;
   vec3 c = vColor * (0.9 + head * 1.4) + vec3(head * 0.35);
   float a = uAlpha * mix(uGhost, recency, past);
-  gl_FragColor = vec4(c, a);
+  gl_FragColor = vec4(pow(c, vec3(2.2)), a);
 }`;
 
 export function trailMaterial(THREE, { alpha = 1, ghost = 0.06, fade = 0.8, head = 1, ageScale = 90 } = {}) {
@@ -150,6 +151,17 @@ export function labelSprite(THREE, text, { color = '#ffffff', height = 1, opacit
   const s = new THREE.Sprite(m);
   s.scale.set(height * 4, height, 1);
   return s;
+}
+
+export function citySprites(THREE, scene, model, F, height) {
+  const list = passedCities(model).map((c) => {
+    const s = labelSprite(THREE, c.name, { height });
+    s.position.set(F.wx(c.x), height * 0.7, F.wz(c.y));
+    s.material.depthTest = false; s.renderOrder = 5;
+    scene.add(s);
+    return { s, T: c.T };
+  });
+  return (T) => { for (const c of list) c.s.visible = c.T <= T; };
 }
 
 // ---------- kontrol orbit ringan (seret = putar, roda/cubit = zoom) ----------
@@ -223,7 +235,7 @@ export class OrbitLite {
 export function createGround(THREE, app, host, F) {
   const maxPx = Math.min(4096, host.maxTex);
   const sats = app.groundSources();
-  const labelsOn = app.basemap !== 'none';
+  const labelsOn = false; // label kota digambar sebagai sprite
   const labelLayer = labelsOn ? new TileLayer(SOURCES.cartoLabels, { cors: true }) : null;
   const chain = [];
   for (const src of sats) chain.push([{ layer: new TileLayer(src, { cors: true }), alpha: 1, base: true }, ...(labelLayer ? [{ layer: labelLayer, alpha: 0.85, base: false }] : [])]);

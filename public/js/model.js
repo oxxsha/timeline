@@ -1,6 +1,7 @@
 // Mengubah dataset ringkas -> model siap render: jalur dihaluskan (Catmull-Rom centripetal),
 // diproyeksikan ke koordinat Mercator ternormalisasi, plus fungsi pencarian posisi menurut waktu.
 import { lngToX, latToY, EARTH_KM, tripRgb, clamp, smoothstep, localDayKey } from './util.js';
+import { CITIES } from './cities.js';
 
 const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
 
@@ -152,6 +153,7 @@ export function buildModel(ds) {
   if (home) named.push({ x: home.x, y: home.y, name: 'Rumah', r: 1.6 });
   if (work) named.push({ x: work.x, y: work.y, name: 'Kantor', r: 1.6 });
   for (const n of ds.names || []) named.push({ x: lngToX(n[1]), y: latToY(n[0]), name: n[2], r: 4 });
+  for (const c of CITIES) named.push({ ...c, r: 6 });
   const nameAt = (x, y) => {
     let best = null, bd = 1e9;
     for (const n of named) {

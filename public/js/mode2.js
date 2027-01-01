@@ -2,7 +2,7 @@
 // Tiap perjalanan = garis yang naik seiring waktu, tiap kunjungan = pilar (tinggi pilar = lama berdiam).
 // Bidang "sekarang" menyapu ke atas dan menyalakan jejaknya.
 import { clamp, lerp, fmtClock, fmtDate, fmtDateShort, group } from './util.js';
-import { makeFrame, buildTubeArrays, makeTubeGeometry, trailMaterial, glowTexture, labelSprite, OrbitLite, createGround, disposeScene, KIND_RGB } from './three-kit.js';
+import { makeFrame, buildTubeArrays, makeTubeGeometry, trailMaterial, glowTexture, labelSprite, OrbitLite, createGround, disposeScene, KIND_RGB, citySprites } from './three-kit.js';
 
 export class Mode2 {
   constructor(app, host) {
@@ -31,6 +31,8 @@ export class Mode2 {
     this.orbit = new OrbitLite(camera, this.host.renderer.domElement, {
       target: [0, H * 0.42, 0], theta: 0.62, phi: 1.02, radius, minR: 8, maxR: radius * 3.2, autoRotate: 0.07,
     });
+
+    this.showCities = citySprites(THREE, scene, model, F, 1.3);
 
     // ---- tanah ----
     this.ground = createGround(THREE, this.app, host, F);
@@ -88,7 +90,7 @@ export class Mode2 {
     const tz = model.tz;
     const midnight = t0 - (((t0 + tz * 60) % 86400) + 86400) % 86400;
     let first = midnight + 86400; // hari pertama setelah awal data
-    for (let T = first; T < model.t1; T += 7 * 86400) {
+    for (let T = first; T < model.t1; T += 30 * 86400) {
       const y = yOf(T);
       scene.add(new THREE.LineLoop(rect(y), frameMat));
       const lab = labelSprite(THREE, fmtDateShort(T, tz), { height: 1.15 * clamp(F.Wk / 36, 0.8, 1.6), color: '#a7f3e6', opacity: 0.85 });
@@ -194,7 +196,8 @@ export class Mode2 {
       if (tag.textContent !== txt) tag.textContent = txt;
     } else tag.classList.add('hidden');
 
-    this.host.renderer.render(this.scene, this.camera);
+    this.showCities(T);
+    this.host.render(this.scene, this.camera);
     this._hud = { title: fmtDate(T, m.tz), sub: `${fmtClock(T, m.tz)} · ${group(m.kmAt(T))} km` };
   }
 

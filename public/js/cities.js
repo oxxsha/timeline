@@ -1,0 +1,53 @@
+// Daftar kota (koordinat perkiraan) + deteksi kota yang dilewati rute.
+import { lngToX, latToY } from './util.js';
+export const CITIES = 'Pare -7.765 112.197;Kediri -7.817 112.011;Papar -7.699 112.085;Kandangan -7.765 112.308;Wates -7.928 112.118;Ngoro -7.685 112.270;Nganjuk -7.605 111.904;Kertosono -7.593 112.098;Jombang -7.546 112.233;Mojokerto -7.472 112.434;Surabaya -7.258 112.752;Sidoarjo -7.447 112.718;Gresik -7.156 112.655;Lamongan -7.120 112.415;Tuban -6.898 112.050;Bojonegoro -7.150 111.882;Caruban -7.545 111.655;Madiun -7.630 111.523;Ngawi -7.404 111.446;Magetan -7.654 111.328;Ponorogo -7.865 111.466;Pacitan -8.195 111.100;Trenggalek -8.050 111.708;Tulungagung -8.066 111.902;Blitar -8.098 112.165;Batu -7.871 112.527;Malang -7.978 112.630;Pasuruan -7.645 112.907;Probolinggo -7.754 113.216;Lumajang -8.133 113.224;Jember -8.172 113.700;Situbondo -7.706 114.010;Banyuwangi -8.219 114.369;Denpasar -8.650 115.217;Sragen -7.427 111.022;Surakarta -7.570 110.828;Yogyakarta -7.797 110.370;Klaten -7.705 110.606;Magelang -7.470 110.218;Salatiga -7.331 110.508;Semarang -6.990 110.423;Kudus -6.805 110.840;Rembang -6.708 111.342;Blora -6.970 111.418;Kebumen -7.670 109.652;Purwokerto -7.425 109.235;Pekalongan -6.889 109.675;Tegal -6.869 109.140;Cirebon -6.732 108.552;Tasikmalaya -7.327 108.220;Bandung -6.917 107.619;Karawang -6.305 107.305;Bekasi -6.238 106.975;Jakarta -6.200 106.817;Bogor -6.595 106.816;Serang -6.120 106.150'.split(';').map((c) => { const [name, lat, lng] = c.split(' '); return { name, x: lngToX(+lng), y: latToY(+lat) }; });
+
+const cache = new WeakMap();
+export function passedCities(m, radiusKm = 5) {
+  if (cache.has(m)) return cache.get(m);
+  const r = radiusKm / m.K, out = [];
+  for (const c of CITIES) {
+    for (const t of m.trips) {
+      let j = 0;
+      while (j < t.n && Math.hypot(t.xy[j * 2] - c.x, t.xy[j * 2 + 1] - c.y) > r) j++;
+      if (j < t.n) { out.push({ ...c, T: t.a + t.u[j] * (t.b - t.a) }); break; }
+    }
+  }
+  out.sort((a, b) => a.T - b.T);
+  cache.set(m, out);
+  return out;
+}
+
+// urutan kota pada perjalanan yang sedang/terakhir berjalan
+export function routeText(m, T) {
+  let t = null;
+  for (const x of m.trips) { if (x.a > T) break; t = x; }
+  if (!t) return '';
+  const p = Math.min(1, (T - t.a) / Math.max(1, t.b - t.a)), seq = [], xy = [0, 0];
+  for (let i = 0; i <= 60; i++) {
+    t.at((p * i) / 60, xy);
+    const c = CITIES.find((k) => Math.hypot(k.x - xy[0], k.y - xy[1]) * m.K < 5);
+    if (c && seq[seq.length - 1] !== c.name) seq.push(c.name);
+  }
+  return seq.slice(-4).join(' → ');
+}
+
+export function drawCities(ctx, m, T, cam, W, vw, vh) {
+  const boxes = [];
+  ctx.save();
+  ctx.font = '600 12px Poppins, system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+  for (const c of [...passedCities(m)].reverse()) {
+    if (c.T > T) continue;
+    const x = (c.x - cam.mx) * W + vw / 2, y = (c.y - cam.my) * W + vh / 2;
+    if (x < 0 || x > vw || y < 0 || y > vh) continue;
+    const half = ctx.measureText(c.name).width / 2 + 3;
+    if (boxes.some((b) => Math.abs(b[0] - x) < b[2] + half && Math.abs(b[1] - y) < 16)) continue;
+    boxes.push([x, y, half]);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)';
+    ctx.strokeText(c.name, x, y - 7); ctx.fillText(c.name, x, y - 7);
+  }
+  ctx.restore();
+}

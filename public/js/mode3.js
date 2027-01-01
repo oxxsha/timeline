@@ -2,7 +2,7 @@
 // Saat kamu berhenti (di rumah/kantor), waktu "melesat": jam berputar, garis kecepatan menyembur,
 // siang dan malam berganti. Saat bergerak, kamera menempel di belakang kepala jejak.
 import { clamp, lerp, damp, dampAngle, smoothstep, easeInOutCubic, fmtClock, fmtDate, group, localHour } from './util.js';
-import { makeFrame, buildTubeArrays, makeTubeGeometry, trailMaterial, glowTexture, labelSprite, createGround, disposeScene, KIND_RGB } from './three-kit.js';
+import { makeFrame, buildTubeArrays, makeTubeGeometry, trailMaterial, glowTexture, labelSprite, createGround, disposeScene, KIND_RGB, citySprites } from './three-kit.js';
 
 const tripEase = (u) => lerp(u, u * u * (3 - 2 * u), 0.5);
 function invert(fn, y) {
@@ -87,7 +87,7 @@ export class Mode3 {
         pts.push(F.wx(tr.xy[j * 2]), y0, F.wz(tr.xy[j * 2 + 1]));
         tt.push(nOf(tr.a + tr.u[j] * (tr.b - tr.a)));
       }
-      core.push({ pts, t: tt, rgb: tr.rgb, r: 0.016 * S });
+      core.push({ pts, t: tt, rgb: tr.rgb, r: 0.026 * S });
       halo.push({ pts, t: tt, rgb: tr.rgb, r: 0.075 * S });
     }
     this.matCore = trailMaterial(THREE, { alpha: 0.95, ghost: 0, fade: 0.45, head: 1, ageScale: 500 });
@@ -117,6 +117,8 @@ export class Mode3 {
         scene.add(lab);
       }
     }
+
+    this.showCities = citySprites(THREE, scene, model, F, 0.42 * S);
 
     // kepala jejak
     this.head = new THREE.Group();
@@ -244,7 +246,7 @@ export class Mode3 {
     this.hd = this.snap ? ang : dampAngle(this.hd, ang, moving ? 3.2 : 1.8, dt);
     this.orb += dt * (0.4 + 2.4 * wp);
     const dx = Math.cos(this.hd), dz = Math.sin(this.hd);
-    const back = 3.0 * S, height = 2.0 * S, ahead = 1.9 * S;
+    const back = 3.8 * S, height = 3.0 * S, ahead = 1.6 * S;
     const R = (3.6 + 2.6 * wp) * S, Hh = (2.8 + 2.4 * wp) * S;
     const orbPos = [hx + Math.cos(this.orb) * R, Hh, hz + Math.sin(this.orb) * R];
     const chasePos = [hx - dx * back, height, hz - dz * back];
@@ -293,7 +295,8 @@ export class Mode3 {
     this.stars.material.opacity = 0.12 + 0.5 * (1 - day);
 
     this.ground.tick();
-    this.host.renderer.render(this.scene, this.camera);
+    this.showCities(T);
+    this.host.render(this.scene, this.camera);
 
     const rate = ((L.T1 - L.T0) / Math.max(1e-6, L.s1 - L.s0)) * this.app.speed;
     this._hud = {
