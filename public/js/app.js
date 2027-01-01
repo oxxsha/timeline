@@ -4,6 +4,7 @@ import { parseTimeline } from './parse-timeline.js';
 import { buildModel } from './model.js';
 import { TileLayer, SOURCES } from './tiles.js';
 import { style, paint, saveStyle } from './colors.js';
+import { buildTabs, saveTrip, readTrip } from './panel.js';
 import { studio, filterDs, loadPhotos } from './studio.js';
 import { opts, setOpt, jumlahKota } from './extras.js';
 import { routeText, loadAreas } from './cities.js';
@@ -145,6 +146,7 @@ async function loadFile(file) {
   try {
     const ds = parseTimeline(JSON.parse(await file.text()));
     if (!ds.trips.length) throw new Error('tidak ada perjalanan (activity) di file ini');
+    saveTrip(ds);
     await useDataset(ds, 'file: ' + file.name + ' (diproses lokal)');
     await openMenu();
     toast(`${ds.trips.length} perjalanan dimuat dari ${file.name}`);
@@ -331,6 +333,13 @@ function showVideo(blob, ext) {
     <video src="${url}" controls playsinline style="width:100%;max-height:50vh;margin:12px 0;border-radius:14px;background:#000"></video>
     <div class="btns"><a class="primary" download="time-traveler.${ext}" href="${url}" style="text-decoration:none;display:grid;place-items:center;padding:0 18px">Simpan video</a>
     <button class="ghost" type="button">Tutup</button></div></div>`;
+  const file = new File([blob], `touring.${ext}`, { type: blob.type });
+  if (navigator.canShare?.({ files: [file] })) {
+    const bagi = document.createElement('button');
+    bagi.className = 'ghost'; bagi.textContent = 'Bagikan';
+    bagi.onclick = () => navigator.share({ files: [file] }).catch(() => {});
+    box.querySelector('.btns').appendChild(bagi);
+  }
   box.querySelector('button').addEventListener('click', () => { box.remove(); URL.revokeObjectURL(url); if (!app.menuOpen && app.finished) el.finish.classList.remove('hidden'); });
   document.body.appendChild(box);
 }
@@ -549,9 +558,10 @@ function bind() {
 async function boot() {
   setPlaying(false);
   bind();
+  buildTabs();
   buildLayers2d();
-  let ds = await loadBundled();
-  if (ds && ds.trips && ds.trips.length) await useDataset(ds, 'data bawaan situs');
+  let ds = (await readTrip()) || (await loadBundled());
+  if (ds && ds.trips && ds.trips.length) await useDataset(ds, 'data perjalanan');
   else {
     el.menuLead.textContent = 'Perjalananmu dari Google Maps Timeline, diputar ulang.';
     el.emptyBox.classList.remove('hidden');

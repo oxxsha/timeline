@@ -132,7 +132,7 @@ export class TileLayer {
           ctx.globalAlpha = alpha * fade;
           if (fade < 1) this._drawParent(ctx, tz, wx, ty, sx, sy, ts, alpha * (1 - fade));
           ctx.globalAlpha = alpha * fade;
-          ctx.drawImage(e.img, Math.floor(sx), Math.floor(sy), Math.ceil(ts) + 1, Math.ceil(ts) + 1);
+          ctx.drawImage(e.img, sx, sy, ts + 0.6, ts + 0.6);
         } else {
           this._drawParent(ctx, tz, wx, ty, sx, sy, ts, alpha);
         }
@@ -150,7 +150,7 @@ export class TileLayer {
       if (e && e.state === 'ok') {
         const sw = e.img.width / f, sh = e.img.height / f;
         ctx.globalAlpha = alpha;
-        ctx.drawImage(e.img, (x - px * f) * sw, (y - py * f) * sh, sw, sh, Math.floor(sx), Math.floor(sy), Math.ceil(ts) + 1, Math.ceil(ts) + 1);
+        ctx.drawImage(e.img, (x - px * f) * sw, (y - py * f) * sh, sw, sh, sx, sy, ts + 0.6, ts + 0.6);
         return;
       }
     }

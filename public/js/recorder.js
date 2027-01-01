@@ -10,13 +10,13 @@ function wrap(ctx, text, maxW) {
 }
 
 export function paintFrame(ctx, source, W, H, h = {}, attribution = '') {
-  const u = W / 412; // skala teks relatif lebar layar
+  const u = Math.min(W, H * 0.62) / 412; // skala teks relatif lebar layar
   const k = Math.max(W / source.width, H / source.height); // potong tengah sesuai rasio
   ctx.drawImage(source, (W - source.width * k) / 2, (H - source.height * k) / 2, source.width * k, source.height * k);
   ctx.textAlign = 'center';
   ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 8 * u;
   ctx.fillStyle = '#fff';
-  ctx.font = `700 ${46 * u}px Poppins, system-ui, sans-serif`;
+  ctx.font = `700 ${36 * u}px Poppins, system-ui, sans-serif`;
   ctx.fillText(h.title || '', W / 2, H * 0.115);
   ctx.font = `500 ${15 * u}px Poppins, system-ui, sans-serif`;
   ctx.fillText(h.sub || '', W / 2, H * 0.115 + 28 * u);
