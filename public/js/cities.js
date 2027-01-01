@@ -1,6 +1,6 @@
 // Daftar kota (koordinat perkiraan) + deteksi kota yang dilewati rute.
 import { lngToX, latToY } from './util.js';
-export const CITIES = 'Pare -7.765 112.197;Kediri -7.817 112.011;Papar -7.699 112.085;Kandangan -7.765 112.308;Wates -7.928 112.118;Ngoro -7.685 112.270;Nganjuk -7.605 111.904;Kertosono -7.593 112.098;Jombang -7.546 112.233;Mojokerto -7.472 112.434;Surabaya -7.258 112.752;Sidoarjo -7.447 112.718;Gresik -7.156 112.655;Lamongan -7.120 112.415;Tuban -6.898 112.050;Bojonegoro -7.150 111.882;Caruban -7.545 111.655;Madiun -7.630 111.523;Ngawi -7.404 111.446;Magetan -7.654 111.328;Ponorogo -7.865 111.466;Pacitan -8.195 111.100;Trenggalek -8.050 111.708;Tulungagung -8.066 111.902;Blitar -8.098 112.165;Batu -7.871 112.527;Malang -7.978 112.630;Pasuruan -7.645 112.907;Probolinggo -7.754 113.216;Lumajang -8.133 113.224;Jember -8.172 113.700;Situbondo -7.706 114.010;Banyuwangi -8.219 114.369;Denpasar -8.650 115.217;Sragen -7.427 111.022;Surakarta -7.570 110.828;Yogyakarta -7.797 110.370;Klaten -7.705 110.606;Magelang -7.470 110.218;Salatiga -7.331 110.508;Semarang -6.990 110.423;Kudus -6.805 110.840;Rembang -6.708 111.342;Blora -6.970 111.418;Kebumen -7.670 109.652;Purwokerto -7.425 109.235;Pekalongan -6.889 109.675;Tegal -6.869 109.140;Cirebon -6.732 108.552;Tasikmalaya -7.327 108.220;Bandung -6.917 107.619;Karawang -6.305 107.305;Bekasi -6.238 106.975;Jakarta -6.200 106.817;Bogor -6.595 106.816;Serang -6.120 106.150'.split(';').map((c) => { const [name, lat, lng] = c.split(' '); return { name, x: lngToX(+lng), y: latToY(+lat) }; });
+export const CITIES = 'Pare -7.765 112.197;Kediri -7.817 112.011;Papar -7.699 112.085;Kandangan -7.765 112.308;Wates -7.928 112.118;Ngoro -7.685 112.270;Nganjuk -7.605 111.904;Kertosono -7.593 112.098;Jombang -7.546 112.233;Mojokerto -7.472 112.434;Surabaya -7.258 112.752;Sidoarjo -7.447 112.718;Gresik -7.156 112.655;Lamongan -7.120 112.415;Tuban -6.898 112.050;Bojonegoro -7.150 111.882;Caruban -7.545 111.655;Madiun -7.630 111.523;Ngawi -7.404 111.446;Magetan -7.654 111.328;Ponorogo -7.865 111.466;Pacitan -8.195 111.100;Trenggalek -8.050 111.708;Tulungagung -8.066 111.902;Blitar -8.098 112.165;Batu -7.871 112.527;Malang -7.978 112.630;Pasuruan -7.645 112.907;Probolinggo -7.754 113.216;Lumajang -8.133 113.224;Jember -8.172 113.700;Situbondo -7.706 114.010;Banyuwangi -8.219 114.369;Denpasar -8.650 115.217;Sragen -7.427 111.022;Surakarta -7.570 110.828;Yogyakarta -7.797 110.370;Klaten -7.705 110.606;Magelang -7.470 110.218;Salatiga -7.331 110.508;Semarang -6.990 110.423;Kudus -6.805 110.840;Rembang -6.708 111.342;Blora -6.970 111.418;Kebumen -7.670 109.652;Purwokerto -7.425 109.235;Pekalongan -6.889 109.675;Tegal -6.869 109.140;Cirebon -6.732 108.552;Brebes -6.873 109.043;Kuningan -6.976 108.484;Majalengka -6.836 108.228;Indramayu -6.327 108.324;Sumedang -6.858 107.920;Subang -6.571 107.761;Purwakarta -6.557 107.443;Cikampek -6.419 107.456;Sukabumi -6.928 106.927;Cianjur -6.821 107.139;Garut -7.228 107.908;Ciamis -7.326 108.353;Banjar -7.370 108.534;Cilacap -7.727 109.009;Purbalingga -7.388 109.364;Banjarnegara -7.396 109.695;Wonosobo -7.363 109.900;Temanggung -7.316 110.175;Pemalang -6.890 109.381;Batang -6.908 109.730;Kendal -6.921 110.204;Demak -6.894 110.638;Pati -6.750 111.038;Purworejo -7.713 110.008;Boyolali -7.532 110.595;Wonogiri -7.814 110.926;Tasikmalaya -7.327 108.220;Bandung -6.917 107.619;Karawang -6.305 107.305;Bekasi -6.238 106.975;Jakarta -6.200 106.817;Bogor -6.595 106.816;Serang -6.120 106.150'.split(';').map((c) => { const [name, lat, lng] = c.split(' '); return { name, x: lngToX(+lng), y: latToY(+lat) }; });
 
 const cache = new WeakMap();
 export function passedCities(m, radiusKm = 5) {
@@ -34,6 +34,7 @@ export async function loadAreas(m, onProgress = () => {}) {
   try { store = JSON.parse(localStorage.getItem('areas-v1')) || {}; } catch { /* kosong */ }
   let i = 0, fails = 0;
   for (const [key, c] of cells) {
+    if (m.cancelled) return true;
     let name = store[key];
     if (name === undefined) {
       try {
@@ -74,8 +75,11 @@ export function drawCities(ctx, m, T, cam, W, vw, vh) {
   ctx.save();
   ctx.font = '600 12px Poppins, system-ui, sans-serif';
   ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-  for (const c of [...passedCities(m)].sort((a, b) => b.T - a.T)) {
-    if (c.T > T) continue;
+  const kota = new Set(CITIES.map((c) => c.name));
+  const areas = passedCities(m).filter((c) => c.T <= T && !kota.has(c.name)).sort((a, b) => b.T - a.T);
+  for (const c of [...CITIES, ...areas]) {
+    const big = kota.has(c.name);
+    ctx.font = `${big ? 700 : 500} ${big ? 13 : 10}px Poppins, system-ui, sans-serif`;
     const x = (c.x - cam.mx) * W + vw / 2, y = (c.y - cam.my) * W + vh / 2;
     if (x < 0 || x > vw || y < 0 || y > vh) continue;
     const half = ctx.measureText(c.name).width / 2 + 3;

@@ -1,3 +1,4 @@
+import { style } from './colors.js';
 // MODE 3 — Time Warp (three.js). Kamera sinematik mengejar rutemu di atas peta satelit.
 // Saat kamu berhenti (di rumah/kantor), waktu "melesat": jam berputar, garis kecepatan menyembur,
 // siang dan malam berganti. Saat bergerak, kamera menempel di belakang kepala jejak.
@@ -293,6 +294,7 @@ export class Mode3 {
 
     this.ground.tick();
     this.showCities(T);
+    style.hue.value = style.mode === 'rgb' ? this.s * 1.05 : 0;
     this.host.render(this.scene, this.camera);
 
     const rate = ((L.T1 - L.T0) / Math.max(1e-6, L.s1 - L.s0)) * this.app.speed;

@@ -1,3 +1,4 @@
+import { style } from './colors.js';
 // MODE 2 — Space-Time Cube (three.js). Peta satelit jadi lantai, WAKTU jadi sumbu vertikal.
 // Tiap perjalanan = garis yang naik seiring waktu, tiap kunjungan = pilar (tinggi pilar = lama berdiam).
 // Bidang "sekarang" menyapu ke atas dan menyalakan jejaknya.
@@ -194,6 +195,7 @@ export class Mode2 {
     } else tag.classList.add('hidden');
 
     this.showCities(T);
+    style.hue.value = style.mode === 'rgb' ? this.s * 1.05 : 0;
     this.host.render(this.scene, this.camera);
     this._hud = { title: fmtDate(T, m.tz), sub: `${fmtClock(T, m.tz)} · ${group(m.kmAt(T))} km` };
   }

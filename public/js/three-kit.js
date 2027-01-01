@@ -1,7 +1,8 @@
 // Perkakas bersama untuk Mode 2 & 3 (three.js): tabung bercahaya, shader jejak, kontrol orbit,
 // sprite label/cahaya, dan tanah bertekstur peta. Matematika berat memakai angka biasa, bukan kelas three.
 import { clamp } from './util.js';
-import { passedCities } from './cities.js';
+import { style } from './colors.js';
+import { passedCities, CITIES } from './cities.js';
 import { GroundCanvas, TileLayer, SOURCES } from './tiles.js';
 
 // ---------- bingkai dunia: koordinat Mercator -> kilometer di sekitar pusat data ----------
@@ -87,6 +88,7 @@ void main() {
 export const TRAIL_FRAG = `
 precision highp float;
 uniform float uNow;
+uniform float uHue;
 uniform float uGhost;
 uniform float uFade;
 uniform float uAlpha;
@@ -101,12 +103,15 @@ void main() {
   float head = exp(-age * uAgeScale) * uHead;
   vec3 c = vColor * (0.9 + head * 1.4) + vec3(head * 0.35);
   float a = uAlpha * mix(uGhost, recency, past);
+  vec3 k = vec3(0.57735);
+  c = max(c * cos(uHue) + cross(k, c) * sin(uHue) + k * dot(k, c) * (1.0 - cos(uHue)), 0.0);
   gl_FragColor = vec4(pow(c, vec3(2.2)), a);
 }`;
 
 export function trailMaterial(THREE, { alpha = 1, ghost = 0.06, fade = 0.8, head = 1, ageScale = 90 } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: {
+      uHue: style.hue,
       uNow: { value: 0 }, uGhost: { value: ghost }, uFade: { value: fade },
       uAlpha: { value: alpha }, uHead: { value: head }, uAgeScale: { value: ageScale },
     },
@@ -155,15 +160,22 @@ export function labelSprite(THREE, text, { color = '#ffffff', height = 1, opacit
 
 export function citySprites(THREE, scene, model, F, height) {
   const made = [];
+  const kota = new Set(CITIES.map((c) => c.name));
+  const add = (c, h, T) => {
+    const s = labelSprite(THREE, c.name, { height: h });
+    s.position.set(F.wx(c.x), h * 0.7, F.wz(c.y));
+    s.material.depthTest = false; s.renderOrder = 5;
+    scene.add(s);
+    return { s, T };
+  };
+  // kota di dalam area peta selalu tampil
+  for (const c of CITIES) if (c.x > F.x0 && c.x < F.x1 && c.y > F.y0 && c.y < F.y1) add(c, height * 1.25, 0);
   return (T) => {
     const list = passedCities(model);
     while (made.length < list.length) {
       const c = list[made.length];
-      const s = labelSprite(THREE, c.name, { height });
-      s.position.set(F.wx(c.x), height * 0.7, F.wz(c.y));
-      s.material.depthTest = false; s.renderOrder = 5;
-      scene.add(s);
-      made.push({ s, T: c.T });
+      const m = add(c, height * 0.8, kota.has(c.name) ? Infinity : c.T); // kota sudah digambar di atas
+      made.push(m);
     }
     for (const c of made) c.s.visible = c.T <= T;
   };

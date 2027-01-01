@@ -3,6 +3,7 @@ import { $, $$, clamp, group, fmtDate, fmtKm } from './util.js';
 import { parseTimeline } from './parse-timeline.js';
 import { buildModel } from './model.js';
 import { TileLayer, SOURCES } from './tiles.js';
+import { style, paint, saveStyle } from './colors.js';
 import { routeText, loadAreas } from './cities.js';
 import { Mode1 } from './mode1.js';
 import { recordingSupported, createRecorder } from './recorder.js';
@@ -86,17 +87,19 @@ app.groundSources = () => {
 
 // ---------- data ----------
 function fetchAreas(model) {
-  app.areas = loadAreas(model, (i, n) => { app.areaInfo = `${i}/${n}`; }).then((ok) => {
+  app.areas = loadAreas(model, (i, n) => { el.loadingText.textContent = `Mencari nama daerah ${i}/${n}`; }).then((ok) => {
     if (!ok) toast('Sebagian nama daerah gagal dimuat. Muat ulang untuk melanjutkan.');
   });
 }
 
-function useDataset(ds, label) {
+async function useDataset(ds, label) {
+  if (app.model) app.model.cancelled = true;
   for (const id of [2, 3]) {
     const m = app.modes[id];
     if (m) { m.leave(); if (m.dispose) m.dispose(); delete app.modes[id]; }
   }
   app.model = buildModel(ds);
+  paint(app.model);
   const m = app.model, st = m.stats;
   if (!app.modes[1]) app.modes[1] = new Mode1(app);
   app.modes[1].setModel(m);
@@ -109,11 +112,20 @@ function useDataset(ds, label) {
   chip(group(st.totalKm), 'km');
   chip(st.activeDays, 'hari aktif');
   chip(st.nPlaces, 'tempat');
-  fetchAreas(app.model);
   el.dataNote.textContent = label;
   el.emptyBox.classList.add('hidden');
   el.cards.classList.remove('disabled');
   app.finished = false;
+
+  // semua nama daerah dimuat sekarang, jadi mode & unduhan tidak menunggu lagi
+  showLoading('Mencari nama daerah…');
+  fetchAreas(app.model);
+  const skip = document.createElement('button');
+  skip.className = 'ghost'; skip.textContent = 'Lewati';
+  el.loading.appendChild(skip);
+  await Promise.race([app.areas, new Promise((r) => { skip.onclick = r; })]);
+  skip.remove();
+  hideLoading();
 }
 
 async function loadBundled() {
@@ -130,7 +142,7 @@ async function loadFile(file) {
   try {
     const ds = parseTimeline(JSON.parse(await file.text()));
     if (!ds.trips.length) throw new Error('tidak ada perjalanan (activity) di file ini');
-    useDataset(ds, 'file: ' + file.name + ' (diproses lokal)');
+    await useDataset(ds, 'file: ' + file.name + ' (diproses lokal)');
     await openMenu();
     toast(`${ds.trips.length} perjalanan dimuat dari ${file.name}`);
   } catch (e) {
@@ -230,10 +242,8 @@ function setPlaying(v) {
 
 // kredit peta ringkas satu baris untuk video (teks lengkap tetap tampil di layar)
 function videoCredit() {
-  const L = app.layers2d;
-  const parts = [L.base && L.base.src.credit, L.detail && SOURCES.esri.credit, L.labels && SOURCES.cartoLabels.credit];
-  parts.push('Nama daerah © OpenStreetMap');
-  return [...new Set(parts.filter(Boolean))].join(' · ');
+  const maps = { sat: 'EOX, Esri, ', dark: 'CARTO, ', none: '' }[app.basemap];
+  return `© oxsha · ${maps}OSM`;
 }
 
 // ---------- unduh video (ekspor cepat; cadangan: rekam real-time) ----------
@@ -244,8 +254,6 @@ async function exportRun() {
   const id = app.cur || 1;
   app.attract = false;
   if (!(await activate(id, { restart: true }))) { app.attract = app.menuOpen; return; }
-  toast(`Menunggu nama daerah (${app.areaInfo || '…'})`);
-  await app.areas;
   const mode = app.modes[id];
   const source = id === 1 ? el.map2d : app.host.renderer.domElement;
   const box = document.createElement('section');
@@ -360,6 +368,15 @@ function frame(now) {
 
 // ---------- event ----------
 function bind() {
+  const pick = document.getElementById('warna'), col = document.getElementById('warnaSatu');
+  pick.value = style.mode; col.value = style.color;
+  const change = () => {
+    style.mode = pick.value; style.color = col.value; saveStyle();
+    if (app.model) paint(app.model);
+    for (const id of [2, 3]) if (app.modes[id]) { app.modes[id].dispose(); delete app.modes[id]; }
+  };
+  pick.onchange = change;
+  col.oninput = () => { pick.value = 'satu'; change(); };
   $$('.card').forEach((c) => c.addEventListener('click', () => startMode(+c.dataset.mode)));
   $$('button', el.modeSwitch).forEach((b) => b.addEventListener('click', async () => {
     const id = +b.dataset.mode;
@@ -444,7 +461,7 @@ async function boot() {
   bind();
   buildLayers2d();
   let ds = await loadBundled();
-  if (ds && ds.trips && ds.trips.length) useDataset(ds, 'data bawaan situs');
+  if (ds && ds.trips && ds.trips.length) await useDataset(ds, 'data bawaan situs');
   else {
     el.menuLead.textContent = 'Perjalananmu dari Google Maps Timeline, diputar ulang.';
     el.emptyBox.classList.remove('hidden');

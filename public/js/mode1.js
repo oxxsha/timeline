@@ -1,3 +1,4 @@
+import { style, paint } from './colors.js';
 import { drawCities } from './cities.js';
 // MODE 1 — Replay 2D: peta satelit, jejak neon tergambar satu per satu, angka km kumulatif
 // (meniru rekaman layar referensi). Digambar dengan canvas 2D, tanpa library.
@@ -220,6 +221,7 @@ export class Mode1 {
     if (!this.vw) this.resize();
     if (!this.vw || !this.model) return;
     const ctx = this.ctx, dpr = this.dpr, vw = this.vw, vh = this.vh, m = this.model, s = this.s;
+    if (style.mode === 'rgb') paint(m, s);
     const idx = this.activeIdx(s);
     this._updateCamera(idx, dt);
     this.snap = false;
