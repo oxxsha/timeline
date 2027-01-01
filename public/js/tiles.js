@@ -34,7 +34,8 @@ export const SOURCES = {
 };
 
 export class TileLayer {
-  constructor(src, { cors = false, maxCache = 600, concurrency = 8 } = {}) {
+  // HP: cache lebih kecil supaya Safari tidak kehabisan memori
+  constructor(src, { cors = false, maxCache = globalThis.matchMedia?.('(pointer: coarse)').matches ? 500 : 900, concurrency = 12 } = {}) {
     this.src = src;
     this.cors = cors;
     this.maxCache = maxCache;
@@ -59,6 +60,7 @@ export class TileLayer {
   _entry(z, x, y) {
     const key = z + '/' + x + '/' + y;
     let e = this.cache.get(key);
+    if (e) { this.cache.delete(key); this.cache.set(key, e); } // LRU: yang baru dipakai ke belakang
     if (!e) {
       e = { z, x, y, key, state: 'idle', img: null, t: 0, errAt: 0, prio: 0 };
       this.cache.set(key, e);
@@ -107,43 +109,64 @@ export class TileLayer {
     }
   }
 
-  // gambar tile ke canvas 2D untuk kamera {mx,my,zoom}. alpha = 0..1
-  draw(ctx, cam, vw, vh, alpha = 1) {
-    const maxZ = this.src.maxZoom;
-    const tz = clamp(Math.round(cam.zoom), 0, maxZ);
+  _range(cam, vw, vh, boost) {
+    const tz = clamp(Math.round(cam.zoom + boost), 0, this.src.maxZoom);
     const n = 2 ** tz;
     const ts = 256 * 2 ** (cam.zoom - tz);
     const cx = cam.mx * n, cy = cam.my * n;
-    const tx0 = Math.floor(cx - vw / 2 / ts), tx1 = Math.floor(cx + vw / 2 / ts);
-    const ty0 = Math.floor(cy - vh / 2 / ts), ty1 = Math.floor(cy + vh / 2 / ts);
+    return {
+      tz, n, ts, cx, cy,
+      tx0: Math.floor(cx - vw / 2 / ts), tx1: Math.floor(cx + vw / 2 / ts),
+      ty0: Math.max(0, Math.floor(cy - vh / 2 / ts)), ty1: Math.min(n - 1, Math.floor(cy + vh / 2 / ts)),
+    };
+  }
+
+  _need(e, prio) {
+    if (e.state === 'err' && performance.now() - e.errAt > 20000) e.state = 'idle';
+    if (e.state === 'idle' || e.state === 'queued') { e.prio = prio; this.wanted.push(e); }
+  }
+
+  // minta tile untuk sebuah pandangan tanpa menggambar (muat di muka)
+  want(cam, vw, vh, boost = 0, prioAdd = 0) {
+    const r = this._range(cam, vw, vh, boost);
+    for (let ty = r.ty0; ty <= r.ty1; ty++) {
+      for (let tx = r.tx0; tx <= r.tx1; tx++) {
+        const e = this._entry(r.tz, ((tx % r.n) + r.n) % r.n, ty);
+        if (e.state === 'idle') this._need(e, prioAdd + Math.hypot(tx + 0.5 - r.cx, ty + 0.5 - r.cy));
+      }
+    }
+  }
+
+  // gambar tile ke canvas 2D untuk kamera {mx,my,zoom}. alpha = 0..1
+  // boost = level zoom tambahan untuk layar padat piksel (HD). Mengembalikan jumlah tile yang belum siap.
+  draw(ctx, cam, vw, vh, alpha = 1, { boost = 0, fade: pudar = true } = {}) {
+    const { tz, n, ts, cx, cy, tx0, tx1, ty0, ty1 } = this._range(cam, vw, vh, boost);
     const now = performance.now();
-    for (let ty = Math.max(0, ty0); ty <= Math.min(n - 1, ty1); ty++) {
+    let missing = 0;
+    for (let ty = ty0; ty <= ty1; ty++) {
       for (let tx = tx0; tx <= tx1; tx++) {
         const wx = ((tx % n) + n) % n;
         const e = this._entry(tz, wx, ty);
         const sx = (tx - cx) * ts + vw / 2, sy = (ty - cy) * ts + vh / 2;
-        if (e.state === 'err' && now - e.errAt > 20000) e.state = 'idle';
-        if (e.state === 'idle' || e.state === 'queued') {
-          e.prio = Math.hypot(tx + 0.5 - cx, ty + 0.5 - cy);
-          this.wanted.push(e);
-        }
+        this._need(e, Math.hypot(tx + 0.5 - cx, ty + 0.5 - cy));
         if (e.state === 'ok') {
-          const fade = clamp((now - e.t) / 280, 0, 1);
-          ctx.globalAlpha = alpha * fade;
+          const fade = pudar ? clamp((now - e.t) / 280, 0, 1) : 1;
           if (fade < 1) this._drawParent(ctx, tz, wx, ty, sx, sy, ts, alpha * (1 - fade));
           ctx.globalAlpha = alpha * fade;
           ctx.drawImage(e.img, sx, sy, ts + 0.6, ts + 0.6);
         } else {
+          if (e.state !== 'err') missing++;
           this._drawParent(ctx, tz, wx, ty, sx, sy, ts, alpha);
         }
       }
     }
     ctx.globalAlpha = 1;
+    return missing;
   }
 
   // pakai tile level di atasnya (lebih buram) sebagai pengganti sementara
   _drawParent(ctx, tz, x, y, sx, sy, ts, alpha) {
-    for (let up = 1; up <= 4 && tz - up >= 0; up++) {
+    for (let up = 1; up <= 7 && tz - up >= 0; up++) {
       const pz = tz - up, f = 2 ** up;
       const px = Math.floor(x / f), py = Math.floor(y / f);
       const e = this.cache.get(pz + '/' + px + '/' + py);

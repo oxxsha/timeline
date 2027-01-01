@@ -18,7 +18,10 @@ export const exportSupported = () => typeof VideoEncoder !== 'undefined' && type
 async function openSink(k, W, H) {
   const cfg = { bitrate: 12e6, ...k.enc, width: W, height: H, framerate: FPS };
   try { if (!(await VideoEncoder.isConfigSupported(cfg)).supported) return null; } catch { return null; }
-  const { Muxer, ArrayBufferTarget } = await import(k.lib);
+  // library gagal diambil (CDN diblokir / offline) -> coba format berikutnya
+  let lib;
+  try { lib = await import(k.lib); } catch { return null; }
+  const { Muxer, ArrayBufferTarget } = lib;
   let suara = false;
   if (studio.musik && typeof AudioEncoder !== 'undefined') {
     try { suara = (await AudioEncoder.isConfigSupported(audioConfig(k.ext))).supported; } catch { /* tanpa suara */ }
@@ -39,15 +42,13 @@ async function openSink(k, W, H) {
 
 // layers: fungsi yang mengembalikan daftar TileLayer; frame ditahan sampai tile peta selesai dimuat
 // hasil: { blob, ext } atau null kalau dibatalkan
-export async function exportVideo({ mode, source, speed = 1, getHud, getAttribution, layers = () => [], onProgress, isCancelled }) {
-  const W = studio.rasio === 'layar' ? Math.floor(Math.min(source.width, 1080) / 2) * 2 : 1080;
-  const H = { '9:16': (W * 16) / 9, '1:1': W }[studio.rasio] ?? Math.floor((W * source.height) / source.width / 2) * 2;
+export async function exportVideo({ mode, source, size, speed = 1, tail = 4, getHud, getAttribution, onProgress, isCancelled }) {
+  const { W, H } = size;
   const out = document.createElement('canvas');
   out.width = W; out.height = H;
   const ctx = out.getContext('2d');
-  const busy = () => layers().some((L) => L && (L.active > 0 || L.queue.length > 0));
   const step = speed / FPS;
-  const total = Math.ceil(mode.duration / step) + FPS * 4; // 4 detik kartu penutup
+  const total = Math.ceil(mode.duration / step) + Math.round(FPS * tail); // ekor: kartu penutup / diam
   let sink = null;
 
   mode.seekS(0);
@@ -56,10 +57,9 @@ export async function exportVideo({ mode, source, speed = 1, getHud, getAttribut
     if (sink && sink.err) throw sink.err;
     mode.update(step);
     mode.render(1 / FPS);
-    let waited = false;
-    for (let k = 0; k < 60 && busy(); k++) { waited = true; await sleep(50); }
-    if (waited) { await sleep(320); mode.render(0); } // tile baru memudar masuk ~280 ms
-    paintFrame(ctx, source, W, H, getHud(i >= total - FPS * 4), getAttribution());
+    // tahan frame sampai tile peta di layar selesai dimuat
+    for (let k = 0; k < 100 && mode.busy(); k++) { await sleep(60); mode.render(0); }
+    paintFrame(ctx, source, W, H, getHud(i >= total - FPS * tail), getAttribution());
 
     if (!sink) { // frame pertama dipakai menguji encoder mana yang benar-benar menghasilkan file valid
       for (const k of KINDS) {

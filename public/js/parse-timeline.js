@@ -94,7 +94,9 @@ export function parseTimeline(raw, opts = {}) {
   const segs = (isArr ? raw : raw.semanticSegments) || [];
   const signals = (!isArr && raw.rawSignals) || [];
   const profile = (!isArr && raw.userLocationProfile) || {};
-  if (!segs.length) throw new Error('Format tidak dikenali: tidak ada "semanticSegments". Pakai export Timeline dari aplikasi Google Maps (Android).');
+  if (!segs.length) throw new Error(raw && (raw.timelineObjects || raw.locations)
+    ? 'Ini format lama Google Takeout. Ekspor ulang Linimasa dari HP (lihat tutorial).'
+    : 'Format tidak dikenali. Pakai file hasil "Ekspor data Linimasa" dari HP (lihat tutorial).');
 
   // ---- posisi mentah (GPS/WiFi/Cell) terurut waktu ----
   const rp = [];
@@ -114,7 +116,9 @@ export function parseTimeline(raw, opts = {}) {
     if (!s.timelinePath) continue;
     for (const q of s.timelinePath) {
       const ll = parseLL(q.point);
-      if (ll) pp.push([toSec(q.time), ll[0], ll[1]]);
+      // Android memberi "time"; iPhone memberi selisih menit dari awal segmen
+      const t = q.time ? toSec(q.time) : toSec(s.startTime) + 60 * Number(q.durationMinutesOffsetFromStartTime);
+      if (ll && Number.isFinite(t)) pp.push([t, ll[0], ll[1]]);
     }
   }
   pp.sort((a, b) => a[0] - b[0]);
@@ -183,8 +187,8 @@ export function parseTimeline(raw, opts = {}) {
     if (!vs.length) return null;
     return [vs.reduce((s, v) => s + v.ll[0], 0) / vs.length, vs.reduce((s, v) => s + v.ll[1], 0) / vs.length];
   };
-  home = home || guess(/HOME/);
-  work = work || guess(/WORK/);
+  home = home || guess(/home/i);
+  work = work || guess(/work/i);
 
   const places = [];
   const assign = (ll, dur) => {
@@ -222,7 +226,8 @@ export function parseTimeline(raw, opts = {}) {
   const first = segs[0] || {};
   const tz = first.startTimeTimezoneUtcOffsetMinutes != null ? first.startTimeTimezoneUtcOffsetMinutes : tzFromIso(first.startTime);
   const times = [...trips.flatMap((t) => [t.a, t.b]), ...visits.flatMap((v) => [v.a, v.b])];
-  const range = times.length ? [Math.min(...times), Math.max(...times)] : [0, 1];
+  // tanpa spread: data bertahun-tahun bisa melampaui batas argumen fungsi
+  const range = times.length ? times.reduce((r, t) => [Math.min(r[0], t), Math.max(r[1], t)], [times[0], times[0]]) : [0, 1];
   log(`perjalanan: ${trips.length}, kunjungan: ${visits.length}, tempat: ${placesOut.length}`);
 
   return { v: 1, tz, range, places: placesOut, visits, trips };

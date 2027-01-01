@@ -3,7 +3,7 @@ import { drawPhoto } from './studio.js';
 import { CITIES, passedCities } from './cities.js';
 
 const get = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
-export const opts = { judul: get('judul', ''), kendaraan: get('kendaraan', 'motor'), gaya: get('gaya', 'biasa') };
+export const opts = { judul: get('judul', ''), kendaraan: get('kendaraan', 'motor'), globe: get('globe', 'nyala'), daerah: get('daerah', 'nyala') };
 export const setOpt = (k, v) => { opts[k] = v; try { localStorage.setItem(k, v); } catch { /* penuh */ } };
 const kota = new Set(CITIES.map((c) => c.name));
 export const jumlahKota = (m) => passedCities(m).filter((c) => kota.has(c.name)).length;
@@ -38,7 +38,7 @@ export function drawVehicle(ctx, x, y, ang) {
 
 function banner(ctx, text, x, y, size, alpha, maxW) {
   ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-  ctx.font = `700 ${size}px Poppins, system-ui, sans-serif`;
+  ctx.font = `700 ${size}px -apple-system, Inter, system-ui, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = Math.min(maxW, ctx.measureText(text).width + size * 1.6);
   box(ctx, x, y, w, size * 2.1, size, 'rgba(8,14,26,.78)');
