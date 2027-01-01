@@ -1,6 +1,9 @@
 import { style, paint } from './colors.js';
 import { drawVehicle, drawOverlays, opts } from './extras.js';
 import { drawCities } from './cities.js';
+import { palet, gradasi } from './palet.js';
+import { gores, komet, Jejak } from './garis.js';
+import { gambarSensor } from './sensor.js';
 // MODE 1 — Replay 2D: peta satelit, jejak neon tergambar satu per satu, angka km kumulatif
 // (meniru rekaman layar referensi). Digambar dengan canvas 2D, tanpa library.
 import { clamp, lerp, damp, easeInOut, rgbCss, mixRgb, group, fmtKm, fmtMonthYear } from './util.js';
@@ -206,23 +209,23 @@ export class Mode1 {
   }
 
   // ---------- gambar ----------
-  _trace(ctx, tr, upto) {
+  _trace(ctx, tr, upto, out = new Path2D()) {
     const xy = tr.xy, W = this.W, mx = this.cam.mx, my = this.cam.my, hw = this.vw / 2, hh = this.vh / 2;
     const jmax = upto == null ? tr.n - 1 : Math.min(tr.n - 1, Math.floor(upto));
-    ctx.beginPath();
     let lx = (xy[0] - mx) * W + hw, ly = (xy[1] - my) * W + hh;
-    ctx.moveTo(lx, ly);
+    out.moveTo(lx, ly);
     for (let j = 1; j <= jmax; j++) {
       const x = (xy[j * 2] - mx) * W + hw, y = (xy[j * 2 + 1] - my) * W + hh;
       if (j < jmax && (x - lx) * (x - lx) + (y - ly) * (y - ly) < 2.5) continue;
-      ctx.lineTo(x, y); lx = x; ly = y;
+      out.lineTo(x, y); lx = x; ly = y;
     }
     if (upto != null && jmax < tr.n - 1) {
       const f = upto - jmax;
       const x = (lerp(xy[jmax * 2], xy[jmax * 2 + 2], f) - mx) * W + hw;
       const y = (lerp(xy[jmax * 2 + 1], xy[jmax * 2 + 3], f) - my) * W + hh;
-      ctx.lineTo(x, y);
+      out.lineTo(x, y);
     }
+    return out;
   }
   _visible(b) {
     const W = this.W, mx = this.cam.mx, my = this.cam.my, hw = this.vw / 2, hh = this.vh / 2, pad = 20;
@@ -269,6 +272,11 @@ export class Mode1 {
 
     // jejak
     const pendar = { mati: 0, lembut: 1, sedang: 1.8 }[opts.pendar] ?? 1;
+    const gaya = opts.garis, ekor = gaya === 'komet', pl = palet(style);
+    const grad = pl && gradasi(ctx, pl, vw, vh, s);
+    const gr = (p, warna, lebar, alpha, inti = lebar) => gores(ctx, p, { warna, lebar, inti, alpha, gaya });
+    const tepi = (p, lebar, alpha) => { if (pl?.tepi) gr(p, pl.tepi, lebar + 2, alpha, lebar); };
+    const sensor = () => { if (opts.blur === 'nyala') gambarSensor(ctx, m.zona, this.cam.mx, this.cam.my, W, vw, vh); };
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     const trips = m.trips, sc = this.sched;
     const last = idx; // trip dengan s0 <= s
@@ -280,19 +288,22 @@ export class Mode1 {
       if (!done) { activeP = clamp((s - k.s0) / k.dur, 0, 1); continue; }
       if (s - k.s1 < 2) { recent.push(i); continue; }
       if (!this._visible(tr.bounds)) continue;
-      ctx.globalAlpha = 0.55; // trip lama diredupkan
-      ctx.strokeStyle = tr.css; ctx.lineWidth = 2.4;
-      this._trace(ctx, tr, null); ctx.stroke();
-      ctx.globalAlpha = 0.07 * pendar; ctx.lineWidth = 6; ctx.stroke(); // pendar
-      ctx.globalAlpha = 1;
+      const path = this._trace(ctx, tr, null), warna = grad || tr.css;
+      if (ekor) { gr(path, warna, 1.6, 0.3); continue; }
+      tepi(path, 2.4, 0.3);
+      gr(path, warna, 2.4, 0.55); // trip lama diredupkan
+      gr(path, warna, 6, 0.07 * pendar, 2.4); // pendar
     }
     // trip yang baru selesai: warna putih-mint memudar jadi warna aslinya
     for (const i of recent) {
       const tr = trips[i], w = 1 - clamp((s - sc[i].s1) / 2, 0, 1);
-      const rgb = mixRgb(tr.rgb, WHITE_MINT, w * w * 0.45);
-      ctx.strokeStyle = rgbCss(rgb, 0.55 + 0.4 * w); ctx.lineWidth = 2.4 + 0.8 * w;
-      this._trace(ctx, tr, null); ctx.stroke();
+      const warna = grad || rgbCss(mixRgb(tr.rgb, WHITE_MINT, w * w * 0.45));
+      const path = this._trace(ctx, tr, null);
+      tepi(path, 2.4, 0.4);
+      gr(path, warna, ekor ? 1.6 : 2.4 + 0.8 * w, ekor ? 0.3 + 0.4 * w : 0.55 + 0.4 * w);
     }
+    ctx.globalAlpha = 1;
+    if (activeP < 0) sensor();
 
     drawCities(ctx, m, this.getT(), this.cam, W, vw, vh);
 
@@ -306,12 +317,22 @@ export class Mode1 {
       headX = pos[0]; headY = pos[1];
       tripKm = tr.km * pe;
       if (activeP >= 0) {
-        const upto = tr.indexAt(pe);
-        ctx.strokeStyle = tr.css; ctx.lineWidth = 5;
-        this._trace(ctx, tr, upto);
-        ctx.globalAlpha = 0.11 * pendar; ctx.lineWidth = 10; ctx.stroke();
-        ctx.globalAlpha = 1; ctx.lineWidth = 4.5; ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.2; ctx.stroke();
+        const upto = tr.indexAt(pe), warna = grad || tr.css;
+        if (ekor) {
+          const jejak = this._trace(ctx, tr, upto, new Jejak()), panjang = Math.min(vw, vh) * 0.5;
+          gr(jejak.ekor(), warna, 1.6, 0.3);
+          if (pendar) komet(ctx, jejak, warna, 20, panjang, 0.18 * pendar);
+          komet(ctx, jejak, warna, 10, panjang);
+          komet(ctx, jejak, '#fff', 3.4, panjang * 0.3, 0.8);
+        } else {
+          const path = this._trace(ctx, tr, upto);
+          gr(path, warna, 10, 0.11 * pendar, 4.5);
+          tepi(path, 4.5, 0.75);
+          gr(path, warna, 4.5, 1);
+          gr(path, '#fff', 1.2, 0.5, 4.5);
+        }
+        ctx.globalAlpha = 1;
+        sensor();
 
         const hx = (headX - this.cam.mx) * W + vw / 2, hy = (headY - this.cam.my) * W + vh / 2;
         const back = tr.at(Math.max(0, pe - 0.01)), front = tr.at(Math.min(1, pe + 0.01));

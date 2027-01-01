@@ -1,9 +1,11 @@
 // Time Traveler — orkestrasi: muat data, beranda, pemutar, pengaturan, unduh video.
-import { $, $$, clamp, group, fmtDate, fmtKm } from './util.js';
+import { $, $$, group, fmtDate, fmtKm } from './util.js';
 import { parseTimeline } from './parse-timeline.js';
 import { buildModel } from './model.js';
 import { TileLayer, SOURCES } from './tiles.js';
-import { style, paint, saveStyle } from './colors.js';
+import { paint, saveStyle } from './colors.js';
+import { sensorDs, zonaPeta } from './sensor.js';
+import { initPengaturan, ketSensor, gambarPratinjau } from './pengaturan.js';
 import { saveTrip, readTrip, clearTrip } from './panel.js';
 import { studio, filterDs, loadPhotos } from './studio.js';
 import { opts, setOpt, jumlahKota } from './extras.js';
@@ -142,7 +144,25 @@ function useDataset(ds, label, tersaring = false) {
   if (!tersaring) { app.fullDs = ds; app.label = label; }
   if (app.model) app.model.cancelled = true;
   buang3D();
-  app.model = buildModel(ds);
+  app.rawDs = ds;
+  const { ds: aman, zona } = sensorDs(ds, app.fullDs, opts.sensor, +opts.radius || 500);
+  ketSensor(opts.sensor === 'mati' ? null : zona.length);
+  el.dataNote.textContent = label;
+  ID('btnLoad').classList.remove('hidden');
+  el.emptyBox.classList.add('hidden');
+  app.finished = false;
+  // semua rute tertutup sensor: lebih baik tidak menampilkan apa-apa daripada membocorkan
+  if (!aman.trips.length) {
+    app.model = null;
+    app.modes.c.model = null; app.modes[1].model = null;
+    el.menuLead.textContent = 'Semua rute masuk area sensor. Kecilkan radius di Pengaturan → Privasi.';
+    el.dataBox.classList.add('hidden');
+    el.areaNote.classList.add('hidden');
+    toast(el.menuLead.textContent, 7000);
+    return;
+  }
+  app.model = buildModel(aman);
+  app.model.zona = zonaPeta(zona);
   paint(app.model);
   const m = app.model, st = m.stats;
   app.modes.c.setModel(m);
@@ -155,13 +175,36 @@ function useDataset(ds, label, tersaring = false) {
     d.innerHTML = `<b>${b}</b>${t}`;
     el.menuChips.appendChild(d);
   }
-  el.dataNote.textContent = label;
-  ID('btnLoad').classList.remove('hidden');
-  el.emptyBox.classList.add('hidden');
   el.dataBox.classList.remove('hidden');
   el.areaNote.classList.add('hidden');
-  app.finished = false;
   fetchAreas(m);
+}
+
+// pengaturan sensor berubah: bangun ulang model, posisi putar dipertahankan
+function sensorUlang() {
+  if (!app.rawDs) return ketSensor(null);
+  const lama = !app.menuOpen && app.model ? app.modes[app.cur] : null;
+  const frac = lama ? lama.s / lama.duration : 0;
+  useDataset(app.rawDs, app.label, true);
+  if (app.menuOpen) return;
+  if (!app.model) return openMenu();
+  const mode = app.modes[app.cur];
+  if (!mode) return;
+  mode.resize();
+  mode.seekS(frac * mode.duration);
+  sembunyikanSelesai();
+}
+
+async function lihatOutro() {
+  if (!app.model) return toast('Muat file dulu.');
+  closeDrawers();
+  if (app.menuOpen) await start('c');
+  else if (app.cur !== 'c') await activate('c');
+  if (app.menuOpen || app.cur !== 'c') return;
+  const c = app.modes.c;
+  c.seekS(Math.max(0, c.So - 0.8));
+  sembunyikanSelesai();
+  setPlaying(true);
 }
 
 async function loadFile(file) {
@@ -174,8 +217,8 @@ async function loadFile(file) {
     saveTrip(ds);
     openMenu();
     useDataset(ds, file.name);
-    if (!ds.contoh) pakaiData(app.model.stats.totalKm);
-    toast(`${group(ds.trips.length)} perjalanan dimuat.`);
+    if (!ds.contoh && app.model) pakaiData(app.model.stats.totalKm);
+    if (app.model) toast(`${group(ds.trips.length)} perjalanan dimuat.`);
   } catch (e) {
     console.error(e);
     toast('Gagal membaca file: ' + e.message, 7000);
@@ -349,7 +392,7 @@ let rec = null;
 function durasiVideo() {
   const id = app.menuOpen ? 'c' : app.cur;
   if (id !== 'c') return app.modes[id].duration / (app.speed || 1) + 0.8;
-  return (studio.durasi || clamp(15 + app.model.trips.length * 0.22, 18, 45)) + 4;
+  return app.modes.c.waktu().total + 0.8;
 }
 
 function setRasio(v) {
@@ -468,6 +511,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  if (!el.settings.classList.contains('hidden')) gambarPratinjau(now / 1000);
   if (app.busy) return;
   if (app.menuOpen) { app.modes.c.renderIdle(now / 1000); return; }
   const mode = app.modes[app.cur];
@@ -500,21 +544,18 @@ function sembunyikanSelesai() {
 // ---------- event ----------
 function bindSettings() {
   const replan = () => { if (app.model) app.modes.c.plan(); };
-  seg('segTab', 'tampilan', (v) => $$('[data-page]').forEach((p) => p.classList.toggle('hidden', p.dataset.page !== v)));
-  $$('[data-page]').forEach((p) => p.classList.toggle('hidden', p.dataset.page !== 'tampilan'));
+  const halaman = (v) => { $$('[data-page]').forEach((p) => p.classList.toggle('hidden', p.dataset.page !== v)); $('.drawer-body', el.settings).scrollTop = 0; };
+  seg('segTab', 'garis', halaman);
+  halaman('garis');
   seg('segPeta', app.basemap, (v) => {
     app.basemap = v; simpan('peta', v); app.chainIdx = 0;
     buildLayers2d(); buang3D(); replan(); muatGlobe();
   });
   const repaint = () => {
     saveStyle();
-    ID('boxWarna').classList.toggle('hidden', style.mode !== 'satu');
-    if (app.model) { paint(app.model); app.modes[1].setModel(app.model); buang3D(); }
+    if (app.model) { paint(app.model); buang3D(); }
   };
-  seg('segWarna', style.mode, (v) => { style.mode = v; repaint(); });
-  ID('warnaSatu').value = style.color;
-  ID('warnaSatu').addEventListener('input', (e) => { style.color = e.target.value; repaint(); });
-  ID('boxWarna').classList.toggle('hidden', style.mode !== 'satu');
+  initPengaturan({ seg, repaint, replan, sensorUlang, lihatOutro, gantiFile: () => el.fileInput.click() });
   seg('segGlobe', opts.globe, (v) => { setOpt('globe', v); replan(); });
   seg('segKamera', app.camMode, (v) => { app.camMode = v; const m = app.modes[1]; m.snap = true; if (m.manual) m.recenter(); });
   seg('segKendaraan', opts.kendaraan, (v) => setOpt('kendaraan', v));
@@ -666,7 +707,7 @@ async function boot() {
   }
   if (ds?.trips?.length) {
     useDataset(ds, 'data tersimpan');
-    if (milikSendiri) pakaiData(app.model.stats.totalKm);
+    if (milikSendiri && app.model) pakaiData(app.model.stats.totalKm);
   }
   else {
     el.menuLead.textContent = 'Ubah Linimasa Google Maps jadi video peta sinematik.';

@@ -10,6 +10,10 @@ import { style } from './colors.js';
 import { studio, drawPhoto } from './studio.js';
 import { tata, BATAS } from './tata.js';
 import { Globe, onGlobe } from './globe.js';
+import { palet, gradasi } from './palet.js';
+import { gores, komet, Jejak } from './garis.js';
+import { gambarSensor } from './sensor.js';
+import { OUTRO, latarOutro, atasOutro } from './outro.js';
 
 const HZ = 30;
 const PENDAR = { mati: 0, lembut: 1, sedang: 1.8 };
@@ -105,14 +109,25 @@ export class Cinema {
   leave() { this.canvas.classList.add('hidden'); }
 
   // ---------- rencana: jadwal + jalur kamera ----------
+  // total = panjang video; To = bagian outro di ujungnya
+  waktu() {
+    const dasar = clamp(15 + this.model.trips.length * 0.22, 18, 45);
+    const lama = (OUTRO[opts.outro] || OUTRO.klasik).lama;
+    const total = studio.durasi || dasar + lama;
+    return { total, To: studio.durasi ? Math.min(lama, total * 0.25) : lama };
+  }
+
   plan() {
     const m = this.model, trips = m.trips, n = trips.length;
     if (!n || !this.vw) return;
     const frac = this.duration > 1 ? this.s / this.duration : 0;
-    const total = studio.durasi || clamp(15 + n * 0.22, 18, 45);
+    const { total, To } = this.waktu();
+    this.jenisOutro = To ? opts.outro : 'klasik';
+    this.To = To; this.So = total - To;
+    const inti = total - To;
     this.useGlobe = opts.globe !== 'mati' && this.app.basemap !== 'none' && !!this.globe.gl;
-    const I = (this.I = this.useGlobe ? Math.min(5.4, total * 0.3) : Math.min(1.4, total * 0.1));
-    const O = Math.min(3.8, total * 0.2), B = total - I - O;
+    const I = (this.I = this.useGlobe ? Math.min(5.4, inti * 0.3) : Math.min(1.4, inti * 0.1));
+    const O = Math.min(3.8, inti * 0.2), B = inti - I - O;
     const terbang = (t) => /FLY|FLIGHT/i.test(t.m) || (t.km > 250 && t.n && Math.hypot(t.xy[0] - t.xy[(t.n - 1) * 2], t.xy[1] - t.xy[(t.n - 1) * 2 + 1]) * m.K > t.km * 0.92);
     const bobot = trips.map((t) => 0.4 + Math.min(2.2, Math.sqrt(t.km) * 0.11) + (terbang(t) ? 0.5 : 0));
     const sum = bobot.reduce((a, b) => a + b, 0);
@@ -186,8 +201,16 @@ export class Cinema {
     const P = this.path, N = P.z.length;
     const at = (a, t) => { const f = clamp(t * HZ, 0, N - 1), i = Math.floor(f), j = Math.min(N - 1, i + 1); return lerp(a[i], a[j], f - i); };
     if (s >= this.I) {
-      const x = at(P.x, s), y = at(P.y, s);
-      return { x, y, z: at(P.z, s), lat: yToLat(y), lng: xToLng(x) };
+      const x = at(P.x, s), y = at(P.y, s), z = at(P.z, s);
+      const lat = yToLat(y), lng = xToLng(x);
+      if (this.jenisOutro !== 'angkasa' || s <= this.So) return { x, y, z, lat, lng };
+      // terbang balik ke bola bumi
+      const o = clamp((s - this.So) / this.To, 0, 1), p = easeInOutCubic(clamp(o / 0.65, 0, 1));
+      if (!this.useGlobe) return { x, y, z: z - 2.4 * p, lat, lng };
+      const R = Math.min(this.vw * 0.42, this.vh * 0.25);
+      const zb = Math.min(z, Math.log2((R * 2 * Math.PI * Math.cos((lat * Math.PI) / 180)) / 256));
+      const la = lerp(lat, lat * 0.5 + 6, p), ln = lng + 38 * smoothstep(0.3, 1, o);
+      return { x: lngToX(ln), y: latToY(la), z: lerp(z, zb, p), lat: la, lng: ln };
     }
     const I = this.I, x1 = at(P.x, I), y1 = at(P.y, I), z1 = at(P.z, I);
     const lat1 = yToLat(y1), lng1 = xToLng(x1);
@@ -294,7 +317,10 @@ export class Cinema {
     const c = this.camAt(s);
     const view = this._view(c);
     const W = 256 * 2 ** c.z;
-    const petaA = this.useGlobe && s < this.I ? smoothstep(4.3, 5.5, c.z) : 1;
+    const jenis = this.editing ? 'klasik' : this.jenisOutro;
+    const tau = s - this.So, outro = jenis !== 'klasik' && tau > 0;
+    let petaA = this.useGlobe && s < this.I ? smoothstep(4.3, 5.5, c.z) : 1;
+    if (this.useGlobe && outro && jenis === 'angkasa') petaA = lerp(1, smoothstep(4.3, 5.5, c.z), smoothstep(0, 0.9, tau));
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
@@ -326,23 +352,35 @@ export class Cinema {
       if (L.detail && d > 0) L.detail.want(v, vw, vh, boost, 1000);
     }
     this._flush();
+    const px = (x, y) => [(x - view.mx) * W + vw / 2, (y - view.my) * W + vh / 2];
+    const alat = { ctx, vw, vh, u, tau, To: this.To, m: this.model, px };
+    if (outro) latarOutro(jenis, alat);
 
     if (petaA < 1) {
       const R = W / (2 * Math.PI * Math.cos((c.lat * Math.PI) / 180));
       this.globe.draw(ctx, { lat: c.lat, lng: c.lng, R, x: vw / 2, y: this.fy, vw, vh, dpr, alpha: 1 - petaA });
+      if (outro) this._ruteBola(ctx, c.lat, c.lng, R, vw / 2, this.fy, 1 - petaA);
     }
     // peta polos / offline: tetap ada latar
-    const px = (x, y) => [(x - view.mx) * W + vw / 2, (y - view.my) * W + vh / 2];
-    if (s >= this.I * 0.75) this._jejak(ctx, px, view, W, u);
+    const pudarRute = outro && jenis === 'angkasa' ? petaA : 1;
+    if (s >= this.I * 0.75 && pudarRute > 0.01) this._jejak(ctx, px, view, W, u, pudarRute);
+    if (opts.blur === 'nyala' && petaA > 0.5) gambarSensor(ctx, this.model.zona, view.mx, view.my, W, vw, vh);
     const blok = this._susun(ctx, u);
     // label kota tidak boleh menimpa teks
     const pakai = blok.map((b) => ({ x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 }));
     if (judulTuring(this.model) && s < this.I * 0.95) pakai.push({ x: vw * 0.2, y: Math.max(vh * 0.125, 98) - 24 * u, w: vw * 0.6, h: 32 * u });
     const ditulis = new Set();
-    if (s >= this.I) this._label(ctx, px, u, pakai, ditulis);
-    this._kotaBesar(ctx, px, u, c.z, petaA, pakai, ditulis);
-    this._bingkai(ctx, u);
-    this._teks(ctx, u, blok);
+    // nama kota disingkirkan saat outro menampilkan teksnya sendiri
+    if (!outro || jenis === 'kartu' || jenis === 'konstelasi') {
+      if (s >= this.I) this._label(ctx, px, u, pakai, ditulis);
+      this._kotaBesar(ctx, px, u, c.z, petaA, pakai, ditulis);
+    }
+    if (outro && jenis === 'kartu') { atasOutro(jenis, alat); }
+    else {
+      this._bingkai(ctx, u);
+      if (outro) atasOutro(jenis, alat);
+    }
+    this._teks(ctx, u, blok, outro ? 1 - smoothstep(0, 0.45, tau) : 1);
     drawPhoto(this, ctx, vw, vh);
   }
 
@@ -373,8 +411,10 @@ export class Cinema {
     return end;
   }
 
-  _jejak(ctx, px, view, W, u) {
+  _jejak(ctx, px, view, W, u, pudar = 1) {
     const m = this.model, s = this.s, vw = this.vw, vh = this.vh;
+    const gaya = opts.garis, ekor = gaya === 'komet', pl = palet(style);
+    const grad = pl && gradasi(ctx, pl, vw, vh, s);
     const lama = new Map(), baru = [];
     let aktif = null, kepala = null, prev = null;
     const keluar = (b) => {
@@ -387,11 +427,11 @@ export class Cinema {
       const t = m.trips[i], k = this.sched[i];
       if (s < k.s0) break;
       const p = clamp((s - k.s0) / k.dur, 0, 1), jalan = p < 1;
-      const warna = this._warna(t);
+      const warna = pl ? grad : this._warna(t);
       const umur = s - k.s1;
       const target = (() => {
-        if (jalan) { aktif = { p2d: new Path2D(), warna }; return aktif.p2d; }
-        if (umur < 0.9) { const o = { p2d: new Path2D(), warna, a: 1 - umur / 0.9 }; baru.push(o); return o.p2d; }
+        if (jalan) { aktif = { p2d: ekor ? new Jejak() : new Path2D(), warna }; return aktif.p2d; }
+        if (umur < 0.9) { const o = { p2d: ekor ? new Jejak() : new Path2D(), warna, a: 1 - umur / 0.9 }; baru.push(o); return o.p2d; }
         if (!lama.has(warna)) lama.set(warna, new Path2D());
         return lama.get(warna);
       })();
@@ -410,26 +450,44 @@ export class Cinema {
     }
 
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const goresan = (p2d, warna, lebar, alpha, mode = 'source-over') => {
-      ctx.globalCompositeOperation = mode;
-      ctx.globalAlpha = alpha; ctx.strokeStyle = warna; ctx.lineWidth = lebar * u;
-      ctx.stroke(p2d);
-    };
-    // pendar digambar biasa (bukan 'lighter'), supaya tumpukan rute tidak jadi putih menyilaukan
+    ctx.globalCompositeOperation = 'source-over';
     const g = PENDAR[opts.pendar] ?? 1;
+    // pendar digambar biasa (bukan 'lighter'), supaya tumpukan rute tidak jadi putih menyilaukan
+    const goresan = (p2d, warna, lebar, alpha, inti) => gores(ctx, p2d, { warna, lebar: lebar * u, inti: inti * u, alpha: alpha * pudar, gaya });
+    // palet gelap diberi garis tepi terang
+    const tepi = (p2d, lebar, alpha) => { if (pl?.tepi) goresan(p2d, pl.tepi, lebar + 1.6, alpha, lebar); };
+    // komet: rute lama tipis samar, lalu menguat saat semua rute diperlihatkan
+    const samar = lerp(0.24, 0.62, smoothstep(this.akhirTrip, this.akhirTrip + 1.5, s));
     for (const [warna, p2d] of lama) {
-      if (g) goresan(p2d, warna, 4.5, 0.09 * g);
-      goresan(p2d, warna, 1.4, 0.68);
+      if (ekor) { goresan(p2d, warna, 1.3, samar, 1.4); continue; }
+      if (g) goresan(p2d, warna, 4.5, 0.09 * g, 1.4);
+      tepi(p2d, 1.4, 0.4);
+      goresan(p2d, warna, 1.4, 0.68, 1.4);
     }
     for (const o of baru) {
-      if (g) goresan(o.p2d, o.warna, 6, (0.08 + 0.08 * o.a) * g);
-      goresan(o.p2d, o.warna, 1.7, 0.86);
-      goresan(o.p2d, '#fff', 0.7, o.a * 0.35);
+      if (ekor) {
+        goresan(o.p2d.ekor(), o.warna, 1, samar, 1.4);
+        komet(ctx, o.p2d, o.warna, 5 * u, Math.min(vw, vh) * 0.5 * o.a, o.a * pudar);
+        continue;
+      }
+      if (g) goresan(o.p2d, o.warna, 6, (0.08 + 0.08 * o.a) * g, 1.7);
+      tepi(o.p2d, 1.7, 0.6);
+      goresan(o.p2d, o.warna, 1.7, 0.86, 1.7);
+      goresan(o.p2d, '#fff', 0.7, o.a * 0.35, 1.7);
     }
     if (aktif) {
-      if (g) { goresan(aktif.p2d, aktif.warna, 9, 0.07 * g); goresan(aktif.p2d, aktif.warna, 5, 0.14 * g); }
-      goresan(aktif.p2d, aktif.warna, 2.6, 0.96);
-      goresan(aktif.p2d, '#fff', 0.8, 0.45);
+      if (ekor) {
+        goresan(aktif.p2d.ekor(), aktif.warna, 1, 0.24, 1.4);
+        const panjang = Math.min(vw, vh) * 0.6;
+        if (g) komet(ctx, aktif.p2d, aktif.warna, 17 * u, panjang, 0.2 * g * pudar);
+        komet(ctx, aktif.p2d, aktif.warna, 8.5 * u, panjang, pudar);
+        komet(ctx, aktif.p2d, '#fff', 2.8 * u, panjang * 0.3, 0.8 * pudar);
+      } else {
+        if (g) { goresan(aktif.p2d, aktif.warna, 9, 0.07 * g, 2.6); goresan(aktif.p2d, aktif.warna, 5, 0.14 * g, 2.6); }
+        tepi(aktif.p2d, 2.6, 0.75);
+        goresan(aktif.p2d, aktif.warna, 2.6, 0.96, 2.6);
+        goresan(aktif.p2d, '#fff', 0.8, 0.45, 2.6);
+      }
     }
     ctx.globalAlpha = 1;
     if (kepala) {
@@ -581,11 +639,12 @@ export class Cinema {
     return blok;
   }
 
-  _teks(ctx, u, blok) {
+  _teks(ctx, u, blok, pudar = 1) {
     const m = this.model, s = this.s, vw = this.vw, vh = this.vh;
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 12 * this.dpr;
     for (const b of blok) {
+      if (pudar <= 0 && b.k !== 'wm') continue;
       let y = b.y;
       for (const r of b.baris) {
         if (r.alpha > 0) {
@@ -593,7 +652,7 @@ export class Cinema {
           // semua bagian dalam satu baris memakai garis dasar yang sama
           ctx.textBaseline = 'alphabetic';
           const dasar = y + r.tinggi * 0.5 + r.bagian[0].ukuran * 0.35;
-          ctx.globalAlpha = r.alpha;
+          ctx.globalAlpha = r.alpha * (b.k === 'wm' ? 1 : pudar);
           for (const q of r.bagian) {
             ctx.font = `${q.tebal} ${q.ukuran}px ${FONT}`;
             if ('letterSpacing' in ctx) ctx.letterSpacing = q.rapat + 'px';
@@ -620,6 +679,29 @@ export class Cinema {
       ctx.globalAlpha = 1;
     }
     ctx.shadowBlur = 0;
+  }
+
+  _ruteBola(ctx, lat0, lng, R, x, y, alpha = 1) {
+    const m = this.model;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const lewati = Math.max(1, Math.floor(m.trips.length / 300));
+    for (let i = 0; i < m.trips.length; i += lewati) {
+      const t = m.trips[i];
+      const step = Math.max(1, Math.floor(t.n / 24));
+      ctx.beginPath();
+      let pen = false;
+      for (let j = 0; j < t.n; j = j === t.n - 1 ? t.n : Math.min(t.n - 1, j + step)) {
+        const q = onGlobe(yToLat(t.xy[j * 2 + 1]), xToLng(t.xy[j * 2]), lat0, lng, R * 1.003, x, y);
+        if (!q) { pen = false; continue; }
+        if (pen) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]);
+        pen = true;
+      }
+      ctx.strokeStyle = this._warna(t);
+      ctx.globalAlpha = 0.08 * (PENDAR[opts.pendar] ?? 1) * alpha; ctx.lineWidth = 5; ctx.stroke();
+      ctx.globalAlpha = 0.72 * alpha; ctx.lineWidth = 1.3; ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // ---------- latar beranda: bola bumi berputar pelan dengan rute di permukaannya ----------
@@ -654,25 +736,7 @@ export class Cinema {
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
     }
     if (!m) return;
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const lewati = Math.max(1, Math.floor(m.trips.length / 300));
-    for (let i = 0; i < m.trips.length; i += lewati) {
-      const t = m.trips[i];
-      const step = Math.max(1, Math.floor(t.n / 24));
-      ctx.beginPath();
-      let pen = false;
-      for (let j = 0; j < t.n; j = j === t.n - 1 ? t.n : Math.min(t.n - 1, j + step)) {
-        const q = onGlobe(yToLat(t.xy[j * 2 + 1]), xToLng(t.xy[j * 2]), lat0, lng, R * 1.003, x, y);
-        if (!q) { pen = false; continue; }
-        if (pen) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]);
-        pen = true;
-      }
-      ctx.strokeStyle = this._warna(t);
-      ctx.globalAlpha = 0.08 * (PENDAR[opts.pendar] ?? 1); ctx.lineWidth = 5; ctx.stroke();
-      ctx.globalAlpha = 0.72; ctx.lineWidth = 1.3; ctx.stroke();
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 1;
+    this._ruteBola(ctx, lat0, lng, R, x, y);
     if (m.home) {
       const q = onGlobe(yToLat(m.home.y), xToLng(m.home.x), lat0, lng, R, x, y);
       if (q) {
