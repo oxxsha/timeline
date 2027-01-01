@@ -1,3 +1,4 @@
+
 // Time Traveler — orkestrasi: muat data, menu, kontrol pemutaran, pergantian mode, loop render.
 import { $, $$, clamp, group, fmtDate, fmtKm } from './util.js';
 import { parseTimeline } from './parse-timeline.js';
@@ -60,7 +61,7 @@ function buildLayers2d() {
   app.sat = src;
   app.satLike = src === SOURCES.eox || src === SOURCES.esri;
   if (src) {
-    const L = new TileLayer(src);
+    const L = new TileLayer(src, { cors: true });
     L.onFail = () => {
       if (app.chainIdx < chain.length - 1) {
         app.chainIdx++;
@@ -70,9 +71,9 @@ function buildLayers2d() {
     };
     app.layers2d.base = L;
   } else app.layers2d.base = null;
-  app.layers2d.labels = app.basemap !== 'none' ? new TileLayer(SOURCES.cartoLabels) : null;
+  app.layers2d.labels = app.basemap !== 'none' ? new TileLayer(SOURCES.cartoLabels, { cors: true }) : null;
   // citra Esri hanya sebagai detail tambahan saat zoom dekat (EOX berhenti di zoom 14)
-  app.layers2d.detail = src === SOURCES.eox ? new TileLayer(SOURCES.esri) : null;
+  app.layers2d.detail = src === SOURCES.eox ? new TileLayer(SOURCES.esri, { cors: true }) : null;
   el.attrib.textContent = [src && src.attribution, app.layers2d.detail && SOURCES.esri.attribution, app.layers2d.labels && SOURCES.cartoLabels.attribution].filter(Boolean).join(' · ');
   el.btnBasemap.textContent = 'Peta: ' + BASEMAP_LABEL[app.basemap];
 }
