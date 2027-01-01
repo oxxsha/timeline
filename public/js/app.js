@@ -1,4 +1,3 @@
-
 // Time Traveler — orkestrasi: muat data, menu, kontrol pemutaran, pergantian mode, loop render.
 import { $, $$, clamp, group, fmtDate, fmtKm } from './util.js';
 import { parseTimeline } from './parse-timeline.js';
@@ -242,7 +241,7 @@ async function exportRun() {
   const pct = box.querySelector('#expPct');
   exporting = true; app.busy = true; setPlaying(false);
   try {
-    const blob = await exportVideo({
+    const res = await exportVideo({
       mode, source, speed: app.speed,
       getHud: () => mode.hud(),
       getAttribution: () => el.attrib.textContent,
@@ -250,7 +249,7 @@ async function exportRun() {
       onProgress: (p) => { pct.textContent = Math.round(p * 100) + '%'; },
       isCancelled: () => cancelled,
     });
-    if (blob) showVideo(blob, 'mp4');
+    if (res) showVideo(res.blob, res.ext);
   } catch (e) {
     console.error(e);
     toast('Gagal membuat video: ' + (e && e.message ? e.message : e), 7000);
