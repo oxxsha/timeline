@@ -55,8 +55,9 @@ export function initEditor(app, { setPlaying, bolehEdit }) {
   }
   function segar() {
     bar.querySelector('b').textContent = NAMA[pilih];
-    const satu = pilih === 'wm' ? tata.wm1 : tata.info1;
+    const satu = tata.info1;
     const b = bar.querySelector('[data-a="baris"]');
+    b.classList.toggle('hidden', pilih === 'wm'); // watermark memang sudah satu baris
     b.classList.toggle('on', satu);
     b.setAttribute('aria-pressed', satu);
     sync();
@@ -159,12 +160,9 @@ export function initEditor(app, { setPlaying, bolehEdit }) {
     if (a === 'kecil') skala(pilih, tata[pilih].s / 1.15);
     else if (a === 'besar') skala(pilih, tata[pilih].s * 1.15);
     else if (a === 'baris') {
-      if (pilih === 'wm') tata.wm1 = !tata.wm1;
-      else {
-        tata.info1 = !tata.info1;
-        if (tata.info1) Object.assign(tata.info, { x: tata.km.x, y: tata.km.y });
-        pilih = tata.info1 ? 'info' : 'km';
-      }
+      tata.info1 = !tata.info1;
+      if (tata.info1) Object.assign(tata.info, { x: tata.km.x, y: tata.km.y });
+      pilih = tata.info1 ? 'info' : 'km';
       cine().render();
       segar();
     } else if (a === 'reset') {

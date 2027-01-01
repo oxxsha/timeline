@@ -12,6 +12,7 @@ import { tata, BATAS } from './tata.js';
 import { Globe, onGlobe } from './globe.js';
 
 const HZ = 30;
+const PENDAR = { mati: 0, lembut: 1, sedang: 1.8 };
 const WARNA = ['#dfe9ff', '#ffe36e', '#6dffb0', '#ffa45c', '#ff5cb0', '#b98cff', '#6cc4ff'];
 const BULAN = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'okt', 'nov', 'des'];
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif';
@@ -87,7 +88,7 @@ export class Cinema {
     let w, h, dpr;
     if (this.forced) {
       const { W, H } = this.forced;
-      dpr = Math.max(1, Math.min(W, H) / 430);
+      dpr = Math.min(W, H) / 430; // komposisi sama di semua resolusi, yang beda hanya kepadatan piksel
       w = W / dpr; h = H / dpr;
     } else {
       w = c.clientWidth || innerWidth; h = c.clientHeight || innerHeight;
@@ -241,9 +242,11 @@ export class Cinema {
     const W = 256 * 2 ** c.z;
     return { mx: c.x, my: c.y + (this.vh / 2 - this.fy) / W, zoom: c.z };
   }
+  // level zoom tile tambahan; video 2K boleh satu tingkat lebih tajam
+  _boost() { return clamp(Math.log2(this.dpr), 0, this.forced && Math.min(this.forced.W, this.forced.H) >= 1440 ? 2 : 1); }
   _tiles(ctx, view, alpha, opsi) {
     const L = this.app.layers2d;
-    const boost = clamp(Math.log2(this.dpr), 0, 1);
+    const boost = this._boost();
     const o = { fade: !this.forced, ...opsi };
     // citra Esri (detail HD) mengambil alih mulai zoom ~11
     const d = L.detail ? smoothstep(10.4, 11.6, view.zoom) : 0;
@@ -271,7 +274,7 @@ export class Cinema {
     if (L.detail) L.detail.beginFrame();
     const titik = [this.I * 0.64, this.I, this.I + 1, this.I + 2, this.I + 3.5, this.duration];
     for (const t of titik) {
-      const v = this._view(this.camAt(t)), d = L.detail ? smoothstep(10.4, 11.6, v.zoom) : 0, boost = clamp(Math.log2(this.dpr), 0, 1);
+      const v = this._view(this.camAt(t)), d = L.detail ? smoothstep(10.4, 11.6, v.zoom) : 0, boost = this._boost();
       if (L.base) L.base.want(v, this.vw, this.vh, d >= 1 ? 0 : boost);
       if (L.detail && d > 0) L.detail.want(v, this.vw, this.vh, boost);
     }
@@ -318,7 +321,7 @@ export class Cinema {
     // tile tujuan berikutnya dimuat diam-diam (tidak digambar)
     if (!this.forced || petaA < 1) {
       const v = this._view(this.camAt(Math.max(this.I, s + 1.4)));
-      const L = this.app.layers2d, d = L.detail ? smoothstep(10.4, 11.6, v.zoom) : 0, boost = clamp(Math.log2(dpr), 0, 1);
+      const L = this.app.layers2d, d = L.detail ? smoothstep(10.4, 11.6, v.zoom) : 0, boost = this._boost();
       if (L.base) L.base.want(v, vw, vh, d >= 1 ? 0 : boost, 1000);
       if (L.detail && d > 0) L.detail.want(v, vw, vh, boost, 1000);
     }
@@ -412,33 +415,31 @@ export class Cinema {
       ctx.globalAlpha = alpha; ctx.strokeStyle = warna; ctx.lineWidth = lebar * u;
       ctx.stroke(p2d);
     };
+    // pendar digambar biasa (bukan 'lighter'), supaya tumpukan rute tidak jadi putih menyilaukan
+    const g = PENDAR[opts.pendar] ?? 1;
     for (const [warna, p2d] of lama) {
-      goresan(p2d, warna, 7, 0.1, 'lighter');
-      goresan(p2d, warna, 3.4, 0.17, 'lighter');
-      goresan(p2d, warna, 1.4, 0.74);
+      if (g) goresan(p2d, warna, 4.5, 0.09 * g);
+      goresan(p2d, warna, 1.4, 0.68);
     }
     for (const o of baru) {
-      goresan(o.p2d, o.warna, 10, 0.1 + 0.14 * o.a, 'lighter');
-      goresan(o.p2d, o.warna, 4.5, 0.2 + 0.28 * o.a, 'lighter');
-      goresan(o.p2d, o.warna, 1.7, 0.9);
-      goresan(o.p2d, '#fff', 0.9, o.a * 0.8);
+      if (g) goresan(o.p2d, o.warna, 6, (0.08 + 0.08 * o.a) * g);
+      goresan(o.p2d, o.warna, 1.7, 0.86);
+      goresan(o.p2d, '#fff', 0.7, o.a * 0.35);
     }
     if (aktif) {
-      goresan(aktif.p2d, aktif.warna, 14, 0.13, 'lighter');
-      goresan(aktif.p2d, aktif.warna, 7, 0.3, 'lighter');
-      goresan(aktif.p2d, aktif.warna, 2.8, 1);
-      goresan(aktif.p2d, '#fff', 1.2, 0.95);
+      if (g) { goresan(aktif.p2d, aktif.warna, 9, 0.07 * g); goresan(aktif.p2d, aktif.warna, 5, 0.14 * g); }
+      goresan(aktif.p2d, aktif.warna, 2.6, 0.96);
+      goresan(aktif.p2d, '#fff', 0.8, 0.45);
     }
-    ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     if (kepala) {
-      const [x, y] = kepala;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 22 * u);
-      g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(0.25, 'rgba(255,255,255,.25)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(x, y, 22 * u, 0, Math.PI * 2); ctx.fill();
+      const [x, y] = kepala, r = 13 * u;
+      const halo = ctx.createRadialGradient(x, y, 0, x, y, r);
+      halo.addColorStop(0, 'rgba(255,255,255,.45)'); halo.addColorStop(0.35, 'rgba(255,255,255,.14)'); halo.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.arc(x, y, 3.8 * u, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, 3.4 * u, 0, Math.PI * 2); ctx.fill();
     }
   }
 
@@ -533,9 +534,9 @@ export class Cinema {
       isi.km = (f) => [baris([teks(title, 47 * a * f, 800, '#fff', -1.2 * a * f)], 52 * a * f * u)];
       isi.tahun = (f) => [baris([teks(sub, 15 * b * f, 600, 'rgba(255,255,255,.92)')], 22 * b * f * u), barisStat(b * f)];
     }
-    const kredit = this.app.credits(this.useGlobe && s < this.I, tata.wm1);
+    const kredit = this.app.credits();
     const w = tata.wm.s;
-    isi.wm = (f) => kredit.map((l) => baris([teks(l, 7.2 * w * f, 400, 'rgba(255,255,255,.52)')], 10.5 * w * f * u));
+    if (kredit.length) isi.wm = (f) => kredit.map((l) => baris([teks(l, 7.6 * w * f, 500, 'rgba(255,255,255,.5)')], 11 * w * f * u));
 
     const ukur = (daftar) => {
       let lebar = 0;
@@ -654,7 +655,6 @@ export class Cinema {
     }
     if (!m) return;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.globalCompositeOperation = 'lighter';
     const lewati = Math.max(1, Math.floor(m.trips.length / 300));
     for (let i = 0; i < m.trips.length; i += lewati) {
       const t = m.trips[i];
@@ -668,8 +668,8 @@ export class Cinema {
         pen = true;
       }
       ctx.strokeStyle = this._warna(t);
-      ctx.globalAlpha = 0.16; ctx.lineWidth = 6; ctx.stroke();
-      ctx.globalAlpha = 0.85; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.globalAlpha = 0.08 * (PENDAR[opts.pendar] ?? 1); ctx.lineWidth = 5; ctx.stroke();
+      ctx.globalAlpha = 0.72; ctx.lineWidth = 1.3; ctx.stroke();
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;

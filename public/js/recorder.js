@@ -50,14 +50,13 @@ const TYPES = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm', '
 export const recordingSupported = () =>
   typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
 
-export function createRecorder({ source, getHud, getAttribution, onDone, onFail }) {
+export function createRecorder({ source, size, bitrate = 5e6, getHud, getAttribution, onDone, onFail }) {
   const type = TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || '';
-  const W = Math.floor(Math.min(source.width, 720) / 2) * 2;
-  const H = Math.floor((W * source.height) / source.width / 2) * 2;
+  const { W, H } = size;
   const out = document.createElement('canvas');
   out.width = W; out.height = H;
   const ctx = out.getContext('2d');
-  const mr = new MediaRecorder(out.captureStream(30), { mimeType: type || undefined, videoBitsPerSecond: 5e6 });
+  const mr = new MediaRecorder(out.captureStream(30), { mimeType: type || undefined, videoBitsPerSecond: bitrate });
   const chunks = [];
   let cancelled = false;
   mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };

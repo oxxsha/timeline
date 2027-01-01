@@ -3,7 +3,7 @@
 const KEY = 'tata-letak-v1';
 const awal = () => ({
   km: { x: 0.5, y: null, s: 1 }, tahun: { x: 0.5, y: null, s: 1 }, info: { x: 0.5, y: null, s: 1 }, wm: { x: 0.5, y: null, s: 1 },
-  info1: false, wm1: false,
+  info1: false,
 });
 // batas skala: tidak bisa dikecilkan sampai hilang
 export const BATAS = { km: [0.45, 2.2], tahun: [0.65, 2.6], info: [0.5, 1.8], wm: [0.85, 2.2] };
@@ -13,7 +13,7 @@ try {
   const simpan = JSON.parse(localStorage.getItem(KEY));
   if (simpan) {
     for (const k of Object.keys(BATAS)) Object.assign(tata[k], simpan[k]);
-    tata.info1 = !!simpan.info1; tata.wm1 = !!simpan.wm1;
+    tata.info1 = !!simpan.info1;
   }
 } catch { /* pakai bawaan */ }
 

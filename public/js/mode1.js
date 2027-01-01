@@ -1,5 +1,5 @@
 import { style, paint } from './colors.js';
-import { drawVehicle, drawOverlays } from './extras.js';
+import { drawVehicle, drawOverlays, opts } from './extras.js';
 import { drawCities } from './cities.js';
 // MODE 1 — Replay 2D: peta satelit, jejak neon tergambar satu per satu, angka km kumulatif
 // (meniru rekaman layar referensi). Digambar dengan canvas 2D, tanpa library.
@@ -268,6 +268,7 @@ export class Mode1 {
     }
 
     // jejak
+    const pendar = { mati: 0, lembut: 1, sedang: 1.8 }[opts.pendar] ?? 1;
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     const trips = m.trips, sc = this.sched;
     const last = idx; // trip dengan s0 <= s
@@ -282,13 +283,13 @@ export class Mode1 {
       ctx.globalAlpha = 0.55; // trip lama diredupkan
       ctx.strokeStyle = tr.css; ctx.lineWidth = 2.4;
       this._trace(ctx, tr, null); ctx.stroke();
-      ctx.globalAlpha = 0.14; ctx.lineWidth = 7; ctx.stroke(); // pendar
+      ctx.globalAlpha = 0.07 * pendar; ctx.lineWidth = 6; ctx.stroke(); // pendar
       ctx.globalAlpha = 1;
     }
     // trip yang baru selesai: warna putih-mint memudar jadi warna aslinya
     for (const i of recent) {
       const tr = trips[i], w = 1 - clamp((s - sc[i].s1) / 2, 0, 1);
-      const rgb = mixRgb(tr.rgb, WHITE_MINT, w * w);
+      const rgb = mixRgb(tr.rgb, WHITE_MINT, w * w * 0.45);
       ctx.strokeStyle = rgbCss(rgb, 0.55 + 0.4 * w); ctx.lineWidth = 2.4 + 0.8 * w;
       this._trace(ctx, tr, null); ctx.stroke();
     }
@@ -308,9 +309,9 @@ export class Mode1 {
         const upto = tr.indexAt(pe);
         ctx.strokeStyle = tr.css; ctx.lineWidth = 5;
         this._trace(ctx, tr, upto);
-        ctx.globalAlpha = 0.24; ctx.lineWidth = 14; ctx.stroke();
+        ctx.globalAlpha = 0.11 * pendar; ctx.lineWidth = 10; ctx.stroke();
         ctx.globalAlpha = 1; ctx.lineWidth = 4.5; ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.2; ctx.stroke();
 
         const hx = (headX - this.cam.mx) * W + vw / 2, hy = (headY - this.cam.my) * W + vh / 2;
         const back = tr.at(Math.max(0, pe - 0.01)), front = tr.at(Math.min(1, pe + 0.01));

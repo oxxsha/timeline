@@ -1,5 +1,5 @@
 // Time Traveler — orkestrasi: muat data, beranda, pemutar, pengaturan, unduh video.
-import { $, $$, group, fmtDate, fmtKm } from './util.js';
+import { $, $$, clamp, group, fmtDate, fmtKm } from './util.js';
 import { parseTimeline } from './parse-timeline.js';
 import { buildModel } from './model.js';
 import { TileLayer, SOURCES } from './tiles.js';
@@ -12,6 +12,8 @@ import { Cinema } from './cinema.js';
 import { Mode1 } from './mode1.js';
 import { recordingSupported, createRecorder } from './recorder.js';
 import { exportSupported, exportVideo } from './exporter.js';
+import { openExportDialog, renderScreen, showVideo, resAktif, ukuranVideo } from './video.js';
+import { initLanding, landingAktif } from './landing.js';
 import { lensify } from './glass.js';
 import { renderTutorial, tebakOs } from './tutorial.js';
 import { initEditor } from './editor.js';
@@ -32,18 +34,12 @@ export const app = {
   host: null, layers2d: { base: null, labels: null, detail: null }, sat: null, satLike: true, basemap: ingat('peta', 'sat'), chainIdx: 0, camMode: 'all',
   scrubbing: false, busy: false, exporting: false,
   toast, onManualCam(v) { el.btnRecenter.classList.toggle('hidden', !v || app.menuOpen); },
-  // baris watermark + atribusi peta; pendek = versi satu baris
-  credits(globe, pendek = false) {
-    const milik = ['© oxsha'];
-    if (pendek) {
-      const peta = app.basemap === 'none' ? [] : !app.satLike ? ['© OpenStreetMap © CARTO']
-        : app.sat === SOURCES.eox ? ['Sentinel-2 © EOX CC BY-NC-SA 4.0', '© Esri, Maxar'] : ['© Esri, Maxar'];
-      return [[...milik, ...peta].join(' · ')];
-    }
-    if (app.basemap === 'none') return milik;
-    if (!app.satLike) return [...milik, '© OpenStreetMap contributors © CARTO'];
-    const dasar = app.sat === SOURCES.eox ? 'Sentinel-2 cloudless 2024 © EOX (Copernicus) · CC BY-NC-SA 4.0' : 'Imagery © Esri, Maxar, Earthstar Geographics';
-    return [...milik, dasar, ...(app.sat === SOURCES.eox && !globe ? ['Detail: © Esri, Maxar, Earthstar Geographics'] : [])];
+  // satu baris pendek: watermark pilihan pengguna + kredit peta (lisensi peta mewajibkan sumbernya disebut)
+  credits() {
+    const peta = app.basemap === 'none' ? '' : !app.satLike ? '© OSM, CARTO'
+      : app.sat === SOURCES.eox ? '© EOX, Esri' : '© Esri';
+    const baris = [opts.wm, peta].filter(Boolean).join('  ·  ');
+    return baris ? [baris] : [];
   },
 };
 
@@ -111,7 +107,7 @@ function buildLayers2d() {
     app.layers2d.base = L;
   } else app.layers2d.base = null;
   app.layers2d.detail = src === SOURCES.eox ? new TileLayer(SOURCES.esri, { cors: true }) : null;
-  el.attrib.textContent = [src && src.attribution, app.layers2d.detail && SOURCES.esri.attribution].filter(Boolean).join(' · ');
+  el.attrib.textContent = [src && src.credit, app.layers2d.detail && SOURCES.esri.credit].filter(Boolean).join(' · ');
 }
 const muatGlobe = () => {
   const s = app.basemap === 'dark' ? [SOURCES.cartoDark] : app.basemap === 'none' ? [] : [SOURCES.eox, SOURCES.esri];
@@ -295,6 +291,7 @@ function closeMenu(id) {
   el.topbar.classList.remove('hidden');
   el.controls.classList.remove('hidden');
   el.cine.classList.toggle('hidden', id !== 'c');
+  landingAktif(false);
   aktif();
 }
 
@@ -309,7 +306,9 @@ function openMenu() {
   el.menu.classList.remove('hidden');
   for (const k of ['topbar', 'controls', 'finish', 'hud', 'shade', 'attrib', 'nowtag', 'btnRecenter', 'map2d', 'map3d']) el[k].classList.add('hidden');
   document.body.classList.remove('idle');
+  el.toast.classList.remove('on');
   aturBingkai();
+  landingAktif(true);
 }
 
 function setPlaying(v) {
@@ -343,48 +342,53 @@ function closeDrawers() {
 
 // ---------- unduh video ----------
 let rec = null;
-const genap = (n) => Math.round(n / 2) * 2;
-function ukuranVideo() {
-  if (studio.rasio === '9:16') return { W: 1080, H: 1920 };
-  if (studio.rasio === '1:1') return { W: 1080, H: 1080 };
-  const a = innerWidth / innerHeight;
-  return a > 1 ? { W: 1920, H: genap(1920 / a) } : { W: 1080, H: genap(1080 / a) };
+
+// detik video yang akan jadi (untuk perkiraan ukuran file)
+function durasiVideo() {
+  const id = app.menuOpen ? 'c' : app.cur;
+  if (id !== 'c') return app.modes[id].duration / (app.speed || 1) + 0.8;
+  return (studio.durasi || clamp(15 + app.model.trips.length * 0.22, 18, 45)) + 4;
+}
+
+function setRasio(v) {
+  studio.rasio = v; simpan('rasio', v); segs.segRasio(v);
+  aturBingkai(); app.modes[app.cur]?.resize();
+}
+const segarWatermark = () => { ID('wmText').value = opts.wm; };
+
+function mintaVideo() {
+  if (!app.model || app.exporting) return;
+  editor?.tutup(false);
+  closeDrawers();
+  setPlaying(false);
+  openExportDialog({ detik: durasiVideo(), onRatio: setRasio, onWatermark: segarWatermark, onStart: exportRun });
 }
 
 async function exportRun() {
   if (!app.model || app.exporting) return;
-  editor?.tutup(false);
-  closeDrawers();
   const id = app.menuOpen ? 'c' : app.cur;
   if (!exportSupported()) return recordRun(id);
   closeMenu(id);
   if (!(await activate(id, { restart: true }))) return;
   const mode = app.modes[id], sinema = id === 'c';
   const source = sinema ? el.cine : id === 1 ? el.map2d : app.host.renderer.domElement;
-  const box = document.createElement('section');
-  box.className = 'overlay';
-  box.innerHTML = `<div class="finish-card glass"><div class="kicker">Membuat video</div><div class="big">0%</div>
-    <p class="hint" style="margin:0 0 14px">Biarkan halaman ini tetap terbuka.</p>
-    <div class="btns"><button class="btn" type="button">Batal</button></div></div>`;
+  const res = resAktif(), size = ukuranVideo(res.p);
   let cancelled = false;
-  box.querySelector('button').addEventListener('click', () => { cancelled = true; });
-  document.body.appendChild(box);
-  const pct = box.querySelector('.big');
+  const layar = renderScreen({ size, res, musik: !!studio.musik, onCancel: () => { cancelled = true; } });
   app.exporting = true; app.busy = true; setPlaying(false);
   try {
-    let size = ukuranVideo();
+    layar.stage('peta');
     if (sinema) {
       await muatGlobe();
       mode.setExport(size);
     } else {
-      app.exportScale = Math.max(1, 1080 / source.clientWidth);
+      // kanvas sumber dibuat sepadat video, lalu dipotong tengah sesuai rasio
+      app.exportScale = Math.max(size.W / source.clientWidth, size.H / source.clientHeight);
       mode.resize();
-      const W = studio.rasio === 'layar' ? genap(Math.min(source.width, 1080)) : 1080;
-      size = { W, H: { '9:16': 1920, '1:1': 1080 }[studio.rasio] ?? genap((W * source.height) / source.width) };
       mode.busy ??= () => false;
     }
-    const res = await exportVideo({
-      mode, source, size, speed: sinema ? 1 : app.speed, tail: sinema ? 0.8 : 4,
+    const hasil = await exportVideo({
+      mode, source, size, bitrate: res.bitrate, speed: sinema ? 1 : app.speed, tail: sinema ? 0.8 : 4,
       getHud: (selesai) => {
         if (sinema) return mode.hud();
         const st = app.model.stats;
@@ -398,17 +402,21 @@ async function exportRun() {
         };
       },
       getAttribution: () => app.credits().join(' · '),
-      onProgress: (p) => { pct.textContent = Math.round(p * 100) + '%'; },
+      onStage: layar.stage,
+      onProgress: layar.progress,
       isCancelled: () => cancelled,
     });
-    if (res) { showVideo(res.blob, res.ext); if (res.bisu) toast('Browser ini tidak bisa memasukkan musik; video dibuat tanpa suara.', 7000); }
+    if (hasil) {
+      showVideo(hasil.blob, hasil.ext, res.p + 'p');
+      if (hasil.bisu) toast('Browser ini tidak bisa memasukkan musik; video dibuat tanpa suara.', 7000);
+    }
   } catch (e) {
     console.error(e);
-    toast('Gagal membuat video: ' + (e?.message || e), 7000);
+    toast(`Gagal membuat video ${res.p}p: ${e?.message || e}. Coba resolusi lebih rendah.`, 8000);
   } finally {
     app.exporting = false; app.busy = false; app.exportScale = 0;
     if (sinema) mode.setExport(null); else mode.resize();
-    box.remove();
+    layar.close();
   }
 }
 
@@ -418,37 +426,21 @@ async function recordRun(id) {
   closeMenu(id);
   if (!(await activate(id, { restart: true }))) return;
   const source = id === 'c' ? el.cine : id === 1 ? el.map2d : app.host.renderer.domElement;
+  const res = resAktif();
   try {
     app.exporting = true;
     rec = createRecorder({
       source,
+      size: ukuranVideo(res.p),
+      bitrate: res.bitrate,
       getHud: () => app.modes[app.cur].hud(),
       getAttribution: () => app.credits().join(' · '),
-      onDone: (blob, ext) => { rec = null; app.exporting = false; showVideo(blob, ext); },
+      onDone: (blob, ext) => { rec = null; app.exporting = false; showVideo(blob, ext, res.p + 'p'); },
       onFail: (e) => { rec = null; app.exporting = false; toast('Rekam gagal: ' + (e?.message || e), 6000); },
     });
   } catch (e) { app.exporting = false; return toast('Rekam gagal: ' + e.message, 6000); }
   setPlaying(true);
-  toast('Merekam. Biarkan sampai selesai.', 3000);
-}
-
-function showVideo(blob, ext) {
-  const url = URL.createObjectURL(blob);
-  const box = document.createElement('section');
-  box.className = 'overlay';
-  box.innerHTML = `<div class="finish-card glass"><div class="kicker">Video siap</div>
-    <video src="${url}" controls playsinline style="width:100%;max-height:55vh;margin:12px 0;border-radius:22px;background:#000"></video>
-    <div class="btns"><a class="btn primary" download="time-traveler.${ext}" href="${url}">Simpan</a>
-    <button class="btn" type="button">Tutup</button></div></div>`;
-  const file = new File([blob], `time-traveler.${ext}`, { type: blob.type });
-  if (navigator.canShare?.({ files: [file] })) {
-    const bagi = document.createElement('button');
-    bagi.className = 'btn'; bagi.textContent = 'Bagikan';
-    bagi.onclick = () => navigator.share({ files: [file] }).catch(() => {});
-    box.querySelector('.btns').appendChild(bagi);
-  }
-  box.querySelector('button').addEventListener('click', () => { box.remove(); URL.revokeObjectURL(url); });
-  document.body.appendChild(box);
+  toast('Merekam real-time. Biarkan sampai selesai.', 3000);
 }
 
 function onFinish() {
@@ -535,7 +527,10 @@ function bindSettings() {
   ID('judul').addEventListener('input', (e) => setOpt('judul', e.target.value.trim()));
   studio.rasio = ingat('rasio', 'layar');
   studio.durasi = +ingat('durasi', '0') || 0;
-  seg('segRasio', studio.rasio, (v) => { studio.rasio = v; simpan('rasio', v); aturBingkai(); app.modes[app.cur]?.resize(); });
+  seg('segRasio', studio.rasio, setRasio);
+  segarWatermark();
+  ID('wmText').addEventListener('input', (e) => setOpt('wm', e.target.value.trim()));
+  seg('segPendar', opts.pendar, (v) => setOpt('pendar', v));
   seg('segDurasi', studio.durasi, (v) => {
     studio.durasi = +v; simpan('durasi', v); replan();
     if (app.cur === 1) { app.speed = studio.durasi ? app.modes[1].duration / studio.durasi : 1; labelSpeed(); }
@@ -602,7 +597,7 @@ function bind() {
   ID('btnToMenu').onclick = openMenu;
   ID('btnReplay').onclick = () => { app.modes[app.cur].seekS(0); sembunyikanSelesai(); setPlaying(true); };
   el.btnRecenter.addEventListener('click', () => app.modes[1].recenter());
-  for (const i of ['btnRecord', 'btnDownload', 'btnRecordMenu', 'btnFinishDl']) ID(i).addEventListener('click', exportRun);
+  for (const i of ['btnRecord', 'btnDownload', 'btnRecordMenu', 'btnFinishDl']) ID(i).addEventListener('click', mintaVideo);
   for (const i of ['btnLoad', 'btnPick', 'btnPickTut']) ID(i).addEventListener('click', () => el.fileInput.click());
   el.fileInput.addEventListener('change', () => { if (el.fileInput.files[0]) loadFile(el.fileInput.files[0]); el.fileInput.value = ''; });
 
@@ -630,6 +625,7 @@ function bind() {
 
   addEventListener('resize', () => { if (app.exporting) return; aturBingkai(); if (!app.menuOpen) app.modes[app.cur]?.resize(); });
   addEventListener('keydown', (e) => {
+    if (document.querySelector('.overlay')) return;
     if (e.key === 'Escape') { if (editor?.aktif) return editor.tutup(); if (!el.backdrop.classList.contains('hidden')) return closeDrawers(); if (!app.menuOpen && !app.busy) openMenu(); return; }
     if (e.target && /input|textarea/i.test(e.target.tagName) && e.target.type !== 'range') return;
     const mode = app.modes[app.cur];
@@ -653,6 +649,7 @@ async function boot() {
   bind();
   editor = initEditor(app, { setPlaying, bolehEdit: () => app.cur === 'c' && !app.menuOpen && !app.busy && !app.exporting && !!app.model });
   lensify($$('.lens'));
+  initLanding();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   muatGlobe();
   requestAnimationFrame(frame);
