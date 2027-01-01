@@ -12,6 +12,18 @@ Pintasan keyboard: `Spasi` jeda/putar · `←` `→` mundur/maju · `Esc` berand
 
 Tampilan kaca (liquid glass): efek bias di tepi kaca hanya jalan di browser berbasis Chromium; Safari/Firefox memakai kaca buram biasa.
 
+## Pengaturan
+
+| Tab | Isi |
+|-----|-----|
+| **Garis** | Gaya (solid, putus, titik, tipis, komet), pendar, 54 palet warna + Warni/Satu/RGB/Waktu/Gradiasi |
+| **Peta** | Satelit/Gelap/Polos, pembuka bola bumi, kamera dan kendaraan mode Jelajah |
+| **Video** | Judul, watermark, ukuran, durasi, outro (Klasik, Rekap angka, Kartu pos, Konstelasi, Kembang api, Kredit film, Ke angkasa), foto, musik |
+| **Privasi** | Sensor rumah / kerja / tempat singgah, radius 100 m – 5 km, buram, nama daerah |
+| **Data** | Saring tanggal, ganti file, hapus data |
+
+**Sensor** membuang titik di dalam radius sebelum model dibuat, jadi berlaku untuk video, peta jelajah, label, dan pencarian nama daerah. Pusat area digeser acak per perangkat supaya lingkarannya tidak menunjuk rumah. Ini hanya menyensor tampilan: `data/timeline.json` yang ikut di-deploy tetap berisi lokasi lengkap.
+
 ## Jalankan lokal
 
 ```bash
@@ -87,6 +99,7 @@ public/            ← di-deploy
   index.html, css/style.css
   js/  app.js  cinema.js  globe.js  glass.js  tutorial.js  mode1.js  mode2.js  mode3.js  model.js  tiles.js
        three-host.js  three-kit.js  parse-timeline.js  util.js
+       palet.js  garis.js  outro.js  sensor.js  pengaturan.js
   data/contoh.json     ← data contoh fiktif untuk tombol "Lihat contoh"
   data/timeline.json   ← data ringkas hasil build-data (opsional)
 scripts/  build-data.mjs  geocode.mjs  vendor-three.mjs  serve.mjs
