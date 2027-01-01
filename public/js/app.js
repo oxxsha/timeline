@@ -5,6 +5,7 @@ import { buildModel } from './model.js';
 import { TileLayer, SOURCES } from './tiles.js';
 import { Mode1 } from './mode1.js';
 import { recordingSupported, createRecorder } from './recorder.js';
+import { exportSupported, exportVideo } from './exporter.js';
 
 const el = {
   map2d: $('#map2d'), map3d: $('#map3d'),
@@ -12,7 +13,7 @@ const el = {
   controls: $('#controls'), scrub: $('#scrub'), btnPlay: $('#btnPlay'), btnSpeed: $('#btnSpeed'),
   btnClose: $('#btnClose'), btnRecenter: $('#btnRecenter'), modeSwitch: $('#modeSwitch'),
   menu: $('#menu'), menuLead: $('#menuLead'), menuChips: $('#menuChips'), cards: $('#cards'), emptyBox: $('#emptyBox'),
-  dataNote: $('#dataNote'), btnBasemap: $('#btnBasemap'), btnCam: $('#btnCam'), btnLoad: $('#btnLoad'), btnRecord: $('#btnRecord'), btnRecordMenu: $('#btnRecordMenu'), btnPick: $('#btnPick'),
+  dataNote: $('#dataNote'), btnBasemap: $('#btnBasemap'), btnCam: $('#btnCam'), btnLoad: $('#btnLoad'), btnRecord: $('#btnRecord'), btnDownload: $('#btnDownload'), btnRecordMenu: $('#btnRecordMenu'), btnPick: $('#btnPick'),
   finish: $('#finish'), finishBig: $('#finishBig'), finishGrid: $('#finishGrid'), btnReplay: $('#btnReplay'), btnToMenu: $('#btnToMenu'),
   loading: $('#loading'), loadingText: $('#loadingText'), toast: $('#toast'), attrib: $('#attrib'), fileInput: $('#fileInput'),
 };
@@ -196,6 +197,7 @@ function closeMenu() {
   el.menu.classList.add('hidden');
   el.hud.classList.remove('hidden');
   el.controls.classList.remove('hidden');
+  el.btnDownload.classList.remove('hidden');
 }
 
 async function openMenu() {
@@ -204,6 +206,7 @@ async function openMenu() {
   el.menu.classList.remove('hidden');
   el.hud.classList.add('hidden');
   el.controls.classList.add('hidden');
+  el.btnDownload.classList.add('hidden');
   el.finish.classList.add('hidden');
   el.nowtag.classList.add('hidden');
   el.btnRecenter.classList.add('hidden');
@@ -217,7 +220,44 @@ function setPlaying(v) {
   el.btnPlay.setAttribute('aria-label', v ? 'Jeda' : 'Putar');
 }
 
-// ---------- rekam video ----------
+// ---------- unduh video (ekspor cepat; cadangan: rekam real-time) ----------
+let exporting = false;
+async function exportRun() {
+  if (!app.model || exporting) return;
+  if (!exportSupported()) return recordRun();
+  const id = app.cur || 1;
+  app.attract = false;
+  if (!(await activate(id, { restart: true }))) { app.attract = app.menuOpen; return; }
+  const mode = app.modes[id];
+  const source = id === 1 ? el.map2d : app.host.renderer.domElement;
+  const box = document.createElement('section');
+  box.className = 'overlay soft';
+  box.innerHTML = `<div class="finish-card"><div class="kicker">Membuat video</div><div class="big" id="expPct">0%</div>
+    <p style="opacity:.7;font-size:13px;margin:6px 0 16px">Biarkan halaman ini tetap terbuka.</p>
+    <div class="btns"><button class="ghost" type="button">Batal</button></div></div>`;
+  let cancelled = false;
+  box.querySelector('button').addEventListener('click', () => { cancelled = true; });
+  document.body.appendChild(box);
+  const pct = box.querySelector('#expPct');
+  exporting = true; app.busy = true; setPlaying(false);
+  try {
+    const blob = await exportVideo({
+      mode, source, speed: app.speed,
+      getHud: () => mode.hud(),
+      getAttribution: () => el.attrib.textContent,
+      layers: () => (id === 1 ? [app.layers2d.base, app.layers2d.detail, app.layers2d.labels] : []),
+      onProgress: (p) => { pct.textContent = Math.round(p * 100) + '%'; },
+      isCancelled: () => cancelled,
+    });
+    if (blob) showVideo(blob, 'mp4');
+  } catch (e) {
+    console.error(e);
+    toast('Gagal membuat video: ' + (e && e.message ? e.message : e), 7000);
+  } finally {
+    box.remove(); exporting = false; app.busy = false; app.attract = app.menuOpen;
+  }
+}
+
 async function recordRun() {
   if (!app.model) return;
   if (!recordingSupported()) { toast('Browser ini belum mendukung rekam video. Coba Chrome terbaru.', 6000); return; }
@@ -247,7 +287,7 @@ function showVideo(blob, ext) {
     <video src="${url}" controls playsinline style="width:100%;max-height:50vh;margin:12px 0;border-radius:14px;background:#000"></video>
     <div class="btns"><a class="primary" download="time-traveler.${ext}" href="${url}" style="text-decoration:none;display:grid;place-items:center;padding:0 18px">Simpan video</a>
     <button class="ghost" type="button">Tutup</button></div></div>`;
-  box.querySelector('button').addEventListener('click', () => { box.remove(); URL.revokeObjectURL(url); el.finish.classList.remove('hidden'); });
+  box.querySelector('button').addEventListener('click', () => { box.remove(); URL.revokeObjectURL(url); if (!app.menuOpen && app.finished) el.finish.classList.remove('hidden'); });
   document.body.appendChild(box);
 }
 
@@ -347,8 +387,9 @@ function bind() {
     el.btnCam.textContent = 'Kamera: ' + (app.camMode === 'follow' ? 'Ikuti' : 'Semua rute');
     if (app.modes[1]) { app.modes[1].snap = true; if (app.modes[1].manual) app.modes[1].recenter(); }
   });
-  el.btnRecord.addEventListener('click', recordRun);
-  el.btnRecordMenu.addEventListener('click', recordRun);
+  el.btnRecord.addEventListener('click', exportRun);
+  el.btnRecordMenu.addEventListener('click', exportRun);
+  el.btnDownload.addEventListener('click', exportRun);
   el.btnLoad.addEventListener('click', () => el.fileInput.click());
   el.btnPick.addEventListener('click', () => el.fileInput.click());
   el.fileInput.addEventListener('change', () => { if (el.fileInput.files[0]) loadFile(el.fileInput.files[0]); el.fileInput.value = ''; });
