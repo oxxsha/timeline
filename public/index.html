@@ -29,6 +29,15 @@
   </header>
   <div id="nowtag" class="hidden"></div>
 
+  <button id="btnWarna" class="round small hidden" aria-label="Pilih warna garis" title="Warna garis" style="position:fixed;left:16px;top:50%;z-index:6;font-size:22px">🎨</button>
+  <div id="panelWarna" class="hidden" style="position:fixed;left:76px;top:50%;z-index:7;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:rgba(12,15,24,.92);color:#fff">
+    <label for="warna">Warna garis</label>
+    <select id="warna" style="padding:8px;border-radius:10px;background:#101826;color:#fff">
+      <option value="pelangi">Warna-warni</option><option value="satu">Satu warna</option>
+      <option value="rgb">RGB berjalan</option><option value="waktu">Gradasi waktu</option>
+    </select>
+    <input type="color" id="warnaSatu" aria-label="Pilih satu warna" style="width:100%;height:36px">
+  </div>
   <button id="btnRecenter" class="round small hidden" aria-label="Pusatkan peta" title="Pusatkan peta">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
   </button>
@@ -112,16 +121,7 @@
         <button class="ghost" id="btnRecordMenu" style="padding:12px 22px;border-radius:999px">⬇ Unduh video</button>
       </div>
 
-      <div style="display:flex;justify-content:center;gap:10px;align-items:center;margin-bottom:14px">
-        <label for="warna">Warna garis</label>
-        <select id="warna" style="padding:8px 10px;border-radius:10px;background:#101826;color:#fff">
-          <option value="pelangi">Warna-warni</option><option value="satu">Satu warna</option>
-          <option value="rgb">RGB berjalan</option><option value="waktu">Gradasi waktu</option>
-        </select>
-        <input type="color" id="warnaSatu" aria-label="Pilih satu warna">
-      </div>
-
-      <div class="menu-foot">
+<div class="menu-foot">
         <button class="link" id="btnBasemap">Peta: Satelit</button>
         <span class="sep">·</span>
         <button class="link" id="btnCam">Kamera: Semua rute</button>
