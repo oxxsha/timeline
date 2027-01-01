@@ -8,6 +8,7 @@ import { passedCities, CITIES } from './cities.js';
 import { opts, judulTuring, jumlahKota } from './extras.js';
 import { style } from './colors.js';
 import { studio, drawPhoto } from './studio.js';
+import { tata, BATAS } from './tata.js';
 import { Globe, onGlobe } from './globe.js';
 
 const HZ = 30;
@@ -16,6 +17,16 @@ const BULAN = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'o
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif';
 const FOKUS = { atas: 0.09, bawah: 0.29, sisi: 0.09 };
 const KOTA = new Set(CITIES.map((c) => c.name));
+// kota besar yang ditulis saat kamera menukik / melihat dari jauh, urut dari yang paling penting
+const BESAR = ('Jakarta,Surabaya,Bandung,Semarang,Yogyakarta,Surakarta,Cirebon,Malang,Medan,Makassar,Palembang,Denpasar,Kuala Lumpur,Singapura,'
+  + 'Bogor,Tegal,Pekalongan,Purwokerto,Tasikmalaya,Madiun,Kediri,Jember,Serang,Bekasi,Tangerang,Cilacap,Magelang,Kudus,Bandar Lampung,'
+  + 'Padang,Pekanbaru,Batam,Jambi,Bengkulu,Banda Aceh,Pontianak,Palangkaraya,Banjarmasin,Samarinda,Balikpapan,Manado,Mataram,Kupang,Ambon,Jayapura,'
+  + 'Johor Bahru,Penang,Melaka,Bangkok,Manila,Ho Chi Minh,Hanoi,Da Nang,Hong Kong,Guangzhou,Shanghai,Beijing,Seoul,Tokyo,Osaka,Dubai,Jeddah,Mekkah,Madinah,Istanbul,London,Paris,Sydney,'
+  + 'Depok,Karawang,Sukabumi,Garut,Salatiga,Sumedang,Kuningan,Indramayu,Brebes,Pemalang,Majalengka,Subang,Purwakarta,Cianjur,Ciamis,Banjar,Purbalingga,Banjarnegara,'
+  + 'Wonosobo,Temanggung,Batang,Kendal,Demak,Pati,Rembang,Blora,Kebumen,Purworejo,Klaten,Boyolali,Wonogiri,Gresik,Sidoarjo,Mojokerto,Lamongan,Tuban,Bojonegoro,'
+  + 'Ngawi,Magetan,Ponorogo,Pacitan,Trenggalek,Tulungagung,Blitar,Batu,Pasuruan,Probolinggo,Lumajang,Situbondo,Banyuwangi,Nganjuk,Jombang')
+  .split(',').map((n) => CITIES.find((c) => c.name === n)).filter(Boolean);
+const tabrak = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 const kurva = (u) => lerp(u, u * u * (3 - 2 * u), 0.6);
 
@@ -52,6 +63,8 @@ export class Cinema {
     this.vw = 0; this.vh = 0; this.dpr = 1;
     this.forced = null;
     this.missing = 0;
+    this.boxes = {};
+    this.editing = false;
     this._hud = { title: '0 km', sub: '', baked: true };
     this.bintang = Array.from({ length: 220 }, (_, i) => {
       const r = (n) => { const v = Math.sin((i + 1) * n) * 43758.5453; return v - Math.floor(v); };
@@ -97,7 +110,7 @@ export class Cinema {
     const frac = this.duration > 1 ? this.s / this.duration : 0;
     const total = studio.durasi || clamp(15 + n * 0.22, 18, 45);
     this.useGlobe = opts.globe !== 'mati' && this.app.basemap !== 'none' && !!this.globe.gl;
-    const I = (this.I = this.useGlobe ? Math.min(4.4, total * 0.25) : Math.min(1.4, total * 0.1));
+    const I = (this.I = this.useGlobe ? Math.min(5.4, total * 0.3) : Math.min(1.4, total * 0.1));
     const O = Math.min(3.8, total * 0.2), B = total - I - O;
     const terbang = (t) => /FLY|FLIGHT/i.test(t.m) || (t.km > 250 && t.n && Math.hypot(t.xy[0] - t.xy[(t.n - 1) * 2], t.xy[1] - t.xy[(t.n - 1) * 2 + 1]) * m.K > t.km * 0.92);
     const bobot = trips.map((t) => 0.4 + Math.min(2.2, Math.sqrt(t.km) * 0.11) + (terbang(t) ? 0.5 : 0));
@@ -181,11 +194,17 @@ export class Cinema {
       const p = easeInOutCubic(clamp(s / I, 0, 1));
       return { x: x1, y: y1, z: z1 - 2.4 * (1 - p), lat: lat1, lng: lng1 };
     }
-    const putar = smoothstep(0, I * 0.56, s);
+    const putar = smoothstep(0, I * 0.5, s);
     const lat = lerp(14, lat1, putar), lng = lng1 - 68 * (1 - putar);
     const R0 = Math.min(this.vw * 0.42, this.vh * 0.25);
     const z0 = Math.log2((R0 * 2 * Math.PI * Math.cos((lat1 * Math.PI) / 180)) / 256);
-    const z = lerp(z0, z1, easeInOutCubic(clamp((s - I * 0.17) / (I * 0.83), 0, 1)));
+    // menukik, melambat sebentar di level provinsi (nama kota besar terbaca), lalu turun ke rute
+    const maju = (a, b) => clamp((s - I * a) / (I * (b - a)), 0, 1);
+    const jeda = 7.4, geser = 0.35;
+    const z = z1 < jeda + 1.2 ? lerp(z0, z1, easeInOutCubic(maju(0.15, 1)))
+      : s < I * 0.52 ? lerp(z0, jeda, easeInOutCubic(maju(0.12, 0.52)))
+        : s < I * 0.76 ? jeda + geser * maju(0.52, 0.76)
+          : lerp(jeda + geser, z1, easeInOutCubic(maju(0.76, 1)));
     return { x: lngToX(lng), y: latToY(lat), z, lat, lng };
   }
 
@@ -250,7 +269,7 @@ export class Cinema {
     const L = this.app.layers2d;
     if (L.base) L.base.beginFrame();
     if (L.detail) L.detail.beginFrame();
-    const titik = [this.I, this.I + 1, this.I + 2, this.I + 3.5, this.duration];
+    const titik = [this.I * 0.64, this.I, this.I + 1, this.I + 2, this.I + 3.5, this.duration];
     for (const t of titik) {
       const v = this._view(this.camAt(t)), d = L.detail ? smoothstep(10.4, 11.6, v.zoom) : 0, boost = clamp(Math.log2(this.dpr), 0, 1);
       if (L.base) L.base.want(v, this.vw, this.vh, d >= 1 ? 0 : boost);
@@ -312,9 +331,15 @@ export class Cinema {
     // peta polos / offline: tetap ada latar
     const px = (x, y) => [(x - view.mx) * W + vw / 2, (y - view.my) * W + vh / 2];
     if (s >= this.I * 0.75) this._jejak(ctx, px, view, W, u);
-    if (s >= this.I) this._label(ctx, px, u);
+    const blok = this._susun(ctx, u);
+    // label kota tidak boleh menimpa teks
+    const pakai = blok.map((b) => ({ x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 }));
+    if (judulTuring(this.model) && s < this.I * 0.95) pakai.push({ x: vw * 0.2, y: Math.max(vh * 0.125, 98) - 24 * u, w: vw * 0.6, h: 32 * u });
+    const ditulis = new Set();
+    if (s >= this.I) this._label(ctx, px, u, pakai, ditulis);
+    this._kotaBesar(ctx, px, u, c.z, petaA, pakai, ditulis);
     this._bingkai(ctx, u);
-    this._teks(ctx, u);
+    this._teks(ctx, u, blok);
     drawPhoto(this, ctx, vw, vh);
   }
 
@@ -417,34 +442,51 @@ export class Cinema {
     }
   }
 
-  _label(ctx, px, u) {
+  // tulis satu titik + nama kota bila tidak menabrak yang sudah ada
+  _titik(ctx, u, nama, x, y, alpha, pakai, ukuran) {
+    if (x < 6 || x > this.vw - 12 || y < this.vh * 0.07 || y > this.vh * 0.9) return false;
+    ctx.font = `600 ${ukuran * u}px ${FONT}`;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const w = ctx.measureText(nama).width + 10 * u;
+    const kiri = x + w > this.vw - 6;
+    const kotak = { x: (kiri ? x - w : x) - 4, y: y - 9.5 * u, w: w + 8, h: 19 * u };
+    if (pakai.some((q) => tabrak(q, kotak))) return false;
+    pakai.push(kotak);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(x, y, 2.4 * u, 0, Math.PI * 2); ctx.fill();
+    const tx = kiri ? x - w + 2 * u : x + 7 * u;
+    ctx.lineWidth = 3.2 * u; ctx.strokeStyle = 'rgba(0,6,16,.72)';
+    ctx.strokeText(nama, tx, y); ctx.fillText(nama, tx, y);
+    ctx.globalAlpha = 1;
+    ctx.textBaseline = 'alphabetic';
+    return true;
+  }
+
+  // daerah yang dilewati
+  _label(ctx, px, u, pakai, ditulis) {
     const m = this.model, semua = passedCities(m);
     if (!this.kota || this.nKota !== semua.length) {
       this.nKota = semua.length;
       this.kota = semua.map((c) => ({ ...c, s: this.sFromT(c.T), besar: KOTA.has(c.name) })).sort((a, b) => b.besar - a.besar || a.s - b.s);
     }
-    ctx.font = `600 ${11.5 * u}px ${FONT}`;
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    const pakai = [];
     for (const c of this.kota) {
       if (c.s > this.s) continue;
       const [x, y] = px(c.x, c.y);
-      if (x < 6 || x > this.vw - 20 || y < this.vh * 0.07 || y > this.vh * 0.68) continue;
-      const nama = c.name.toLowerCase();
-      const w = ctx.measureText(nama).width + 10 * u;
-      const kiri = x + w > this.vw - 6;
-      const bx = kiri ? x - w : x;
-      if (pakai.some((q) => Math.abs(q[1] - y) < 19 * u && bx < q[0] + q[2] + 8 && q[0] < bx + w + 8)) continue;
-      pakai.push([bx, y, w]);
-      ctx.globalAlpha = clamp((this.s - c.s) / 0.45, 0, 1);
-      ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.arc(x, y, 2.4 * u, 0, Math.PI * 2); ctx.fill();
-      const tx = kiri ? x - w + 2 * u : x + 7 * u;
-      ctx.lineWidth = 3.2 * u; ctx.strokeStyle = 'rgba(0,6,16,.72)';
-      ctx.strokeText(nama, tx, y); ctx.fillText(nama, tx, y);
+      if (this._titik(ctx, u, c.name.toLowerCase(), x, y, clamp((this.s - c.s) / 0.45, 0, 1), pakai, 11.5)) ditulis.add(c.name);
     }
-    ctx.globalAlpha = 1;
-    ctx.textBaseline = 'alphabetic';
+  }
+
+  // kota besar: muncul saat pandangan setingkat provinsi, memudar saat sudah dekat rute
+  _kotaBesar(ctx, px, u, z, petaA, pakai, ditulis) {
+    const alpha = petaA * smoothstep(4.8, 5.8, z) * (1 - smoothstep(10.8, 11.6, z)) * (1 - smoothstep(this.I + 0.6, this.I + 2, this.s));
+    if (alpha <= 0.02) return;
+    let n = 0;
+    for (const c of BESAR) {
+      if (ditulis.has(c.name)) continue;
+      const [x, y] = px(c.x, c.y);
+      if (this._titik(ctx, u, c.name.toLowerCase(), x, y, alpha, pakai, 12.5) && ++n >= 14) break;
+    }
   }
 
   _bingkai(ctx) {
@@ -457,7 +499,8 @@ export class Cinema {
     ctx.fillStyle = t; ctx.fillRect(0, 0, vw, vh * 0.16);
   }
 
-  _teks(ctx, u) {
+  // susun blok teks (km, tahun, watermark) sesuai tata letak pengguna
+  _susun(ctx, u) {
     const m = this.model, s = this.s, vw = this.vw, vh = this.vh;
     const i = this.idxAt(s), t = i >= 0 ? m.trips[i] : null;
     const p = t ? clamp((s - this.sched[i].s0) / this.sched[i].dur, 0, 1) : 0;
@@ -465,9 +508,8 @@ export class Cinema {
     const T = this.getT(), d = parts(T, m.tz);
     const y0 = parts(m.t0, m.tz).y, y1 = parts(m.t1, m.tz).y;
     const tahun = y0 === y1 ? String(y0) : `${y0} – ${y1}`;
-    const tamat = s > this.akhirTrip + 0.35;
     let sub = tahun;
-    if (t && !tamat) {
+    if (t && s <= this.akhirTrip + 0.35) {
       const at = t.at(kurva(p));
       const tempat = (m.nameAt(at[0], at[1]) || '').toLowerCase();
       sub = [tempat, `${BULAN[d.mo]} ${d.y}`].filter(Boolean).join(' · ');
@@ -475,39 +517,102 @@ export class Cinema {
     const title = group(total) + ' km';
     this._hud = { title, sub, baked: true, T, total };
 
-    const base = vh * 0.765;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#fff';
-    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 12 * this.dpr;
-    ctx.font = `800 ${47 * u}px ${FONT}`;
-    if ('letterSpacing' in ctx) ctx.letterSpacing = `${-1.2 * u}px`;
-    ctx.fillText(title, vw / 2, base, vw - 24);
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    ctx.font = `600 ${15 * u}px ${FONT}`;
-    ctx.fillStyle = 'rgba(255,255,255,.92)';
-    ctx.fillText(sub, vw / 2, base + 27 * u, vw - 24);
+    const ringkas = this.editing ? 1 : smoothstep(this.akhirTrip + 0.5, this.akhirTrip + 1.4, s);
+    const kota = jumlahKota(m);
+    const stat = [`${group(m.stats.nTrips)} perjalanan`, `${m.stats.activeDays} hari aktif`, kota > 1 ? `${kota} kota` : ''].filter(Boolean).join('  ·  ');
+    const baris = (bagian, tinggi, alpha = 1) => ({ bagian, tinggi, alpha });
+    const teks = (isi, ukuran, tebal, warna = '#fff', rapat = 0) => ({ isi, ukuran: ukuran * u, tebal, warna, rapat: rapat * u });
+    const barisStat = (k) => baris([teks(stat, 11.5 * k, 500, '#9fdcff')], 20 * k * u, ringkas);
 
-    let yk = base + 52 * u;
-    const ringkas = smoothstep(this.akhirTrip + 0.5, this.akhirTrip + 1.4, s);
-    if (ringkas > 0) {
-      const kota = jumlahKota(m);
-      ctx.globalAlpha = ringkas;
-      ctx.font = `500 ${11.5 * u}px ${FONT}`;
-      ctx.fillStyle = '#9fdcff';
-      ctx.fillText([`${group(m.stats.nTrips)} perjalanan`, `${m.stats.activeDays} hari aktif`, kota > 1 ? `${kota} kota` : ''].filter(Boolean).join('  ·  '), vw / 2, yk, vw - 24);
-      ctx.globalAlpha = 1;
-      yk += 20 * u;
+    const isi = {};
+    if (tata.info1) {
+      const k = tata.info.s;
+      isi.info = (f) => [baris([teks(title, 40 * k * f, 800, '#fff', -1 * k * f), teks('  ' + sub, 15 * k * f, 600, 'rgba(255,255,255,.92)')], 48 * k * f * u), barisStat(k * f)];
+    } else {
+      const a = tata.km.s, b = tata.tahun.s;
+      isi.km = (f) => [baris([teks(title, 47 * a * f, 800, '#fff', -1.2 * a * f)], 52 * a * f * u)];
+      isi.tahun = (f) => [baris([teks(sub, 15 * b * f, 600, 'rgba(255,255,255,.92)')], 22 * b * f * u), barisStat(b * f)];
     }
-    ctx.font = `400 ${7.2 * u}px ${FONT}`;
-    ctx.fillStyle = 'rgba(255,255,255,.46)';
-    const kredit = this.app.credits(this.useGlobe && s < this.I);
-    kredit.forEach((l, k) => ctx.fillText(l, vw / 2, yk + k * 10.5 * u, vw - 24));
+    const kredit = this.app.credits(this.useGlobe && s < this.I, tata.wm1);
+    const w = tata.wm.s;
+    isi.wm = (f) => kredit.map((l) => baris([teks(l, 7.2 * w * f, 400, 'rgba(255,255,255,.52)')], 10.5 * w * f * u));
+
+    const ukur = (daftar) => {
+      let lebar = 0;
+      for (const b of daftar) {
+        b.w = 0;
+        for (const q of b.bagian) {
+          ctx.font = `${q.tebal} ${q.ukuran}px ${FONT}`;
+          if ('letterSpacing' in ctx) ctx.letterSpacing = q.rapat + 'px';
+          b.w += (q.w = ctx.measureText(q.isi).width);
+        }
+        if (b.alpha > 0) lebar = Math.max(lebar, b.w);
+      }
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+      return lebar;
+    };
+
+    const base = vh * 0.765;
+    const blok = [];
+    let bawahAtas = base + 12 * u; // posisi bawaan watermark: di bawah blok tahun/info
+    for (const k of Object.keys(isi)) {
+      let daftar = isi[k](1), lebar = ukur(daftar);
+      // teks panjang dikecilkan sampai muat di bingkai
+      if (lebar > vw - 16) { daftar = isi[k]((vw - 16) / lebar); lebar = ukur(daftar); }
+      // tinggi selalu memesan tempat untuk baris ringkasan, supaya blok tidak melompat di akhir
+      const h = daftar.reduce((n, b) => n + b.tinggi, 0);
+      const pos = tata[k];
+      let atas;
+      if (pos.y != null) atas = pos.y * vh;
+      else if (k === 'km') atas = base - h * 0.8;
+      else if (k === 'info') atas = base - daftar[0].tinggi * 0.78;
+      else if (k === 'tahun') atas = base + 12 * u;
+      else atas = bawahAtas;
+      const cx = clamp(pos.x * vw, lebar / 2 + 6, Math.max(lebar / 2 + 6, vw - lebar / 2 - 6));
+      atas = clamp(atas, 6, Math.max(6, vh - h - 6));
+      if (k === 'tahun' || k === 'info') {
+        const dasar = k === 'tahun' ? base + 12 * u : base - daftar[0].tinggi * 0.78;
+        bawahAtas = dasar + daftar.reduce((n, b) => n + (b.alpha > 0 ? b.tinggi : 0), 0) + 6 * u;
+      }
+      blok.push({ k, x: cx - lebar / 2, y: atas, w: lebar, h, cx, baris: daftar, s: clamp(pos.s, ...BATAS[k]) });
+    }
+    this.boxes = Object.fromEntries(blok.map((b) => [b.k, b]));
+    return blok;
+  }
+
+  _teks(ctx, u, blok) {
+    const m = this.model, s = this.s, vw = this.vw, vh = this.vh;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 12 * this.dpr;
+    for (const b of blok) {
+      let y = b.y;
+      for (const r of b.baris) {
+        if (r.alpha > 0) {
+          let x = b.cx - r.w / 2;
+          // semua bagian dalam satu baris memakai garis dasar yang sama
+          ctx.textBaseline = 'alphabetic';
+          const dasar = y + r.tinggi * 0.5 + r.bagian[0].ukuran * 0.35;
+          ctx.globalAlpha = r.alpha;
+          for (const q of r.bagian) {
+            ctx.font = `${q.tebal} ${q.ukuran}px ${FONT}`;
+            if ('letterSpacing' in ctx) ctx.letterSpacing = q.rapat + 'px';
+            ctx.fillStyle = q.warna;
+            ctx.fillText(q.isi, x, dasar);
+            x += q.w;
+          }
+          ctx.globalAlpha = 1;
+        }
+        y += r.tinggi;
+      }
+    }
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
 
     // judul perjalanan di pembuka
     const judul = judulTuring(m);
     const a = 1 - smoothstep(this.I * 0.62, this.I * 0.95, s);
     if (judul && a > 0) {
       ctx.globalAlpha = a;
+      ctx.textAlign = 'center';
       ctx.fillStyle = '#fff';
       ctx.font = `700 ${19 * u}px ${FONT}`;
       ctx.fillText(judul, vw / 2, Math.max(vh * 0.125, 98), vw - 40);

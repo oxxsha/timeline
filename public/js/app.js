@@ -14,6 +14,7 @@ import { recordingSupported, createRecorder } from './recorder.js';
 import { exportSupported, exportVideo } from './exporter.js';
 import { lensify } from './glass.js';
 import { renderTutorial, tebakOs } from './tutorial.js';
+import { initEditor } from './editor.js';
 
 // Mode 3D (Space-Time Cube & Time Warp) disembunyikan. Ganti ke true untuk memunculkannya lagi.
 const MODE_3D = false;
@@ -31,8 +32,14 @@ export const app = {
   host: null, layers2d: { base: null, labels: null, detail: null }, sat: null, satLike: true, basemap: ingat('peta', 'sat'), chainIdx: 0, camMode: 'all',
   scrubbing: false, busy: false, exporting: false,
   toast, onManualCam(v) { el.btnRecenter.classList.toggle('hidden', !v || app.menuOpen); },
-  credits(globe) {
-    const milik = app.exporting ? ['© oxsha'] : [];
+  // baris watermark + atribusi peta; pendek = versi satu baris
+  credits(globe, pendek = false) {
+    const milik = ['© oxsha'];
+    if (pendek) {
+      const peta = app.basemap === 'none' ? [] : !app.satLike ? ['© OpenStreetMap © CARTO']
+        : app.sat === SOURCES.eox ? ['Sentinel-2 © EOX CC BY-NC-SA 4.0', '© Esri, Maxar'] : ['© Esri, Maxar'];
+      return [[...milik, ...peta].join(' · ')];
+    }
     if (app.basemap === 'none') return milik;
     if (!app.satLike) return [...milik, '© OpenStreetMap contributors © CARTO'];
     const dasar = app.sat === SOURCES.eox ? 'Sentinel-2 cloudless 2024 © EOX (Copernicus) · CC BY-NC-SA 4.0' : 'Imagery © Esri, Maxar, Earthstar Geographics';
@@ -42,6 +49,8 @@ export const app = {
 
 const ICON_PAUSE = '<svg viewBox="0 0 24 24" class="fill"><rect x="6" y="5" width="4" height="14" rx="1.4"/><rect x="14" y="5" width="4" height="14" rx="1.4"/></svg>';
 const ICON_PLAY = '<svg viewBox="0 0 24 24" class="fill"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.5-6.5a1 1 0 0 0 0-1.800L9.500 4.600A1 1 0 0 0 8 5.500z"/></svg>';
+
+let editor = null;
 
 // ---------- util UI ----------
 let toastTimer = 0;
@@ -227,6 +236,7 @@ async function activate(id, { keepTime = false, restart = false } = {}) {
     const T = keepTime && prev ? prev.getT() : null;
     const mode = await getMode(id);
     if (!mode) return false;
+    editor?.tutup(false);
     if (prev && prev !== mode) prev.leave();
     app.cur = id;
     el.cine.classList.toggle('hidden', id !== 'c');
@@ -270,6 +280,13 @@ async function start(id) {
     if (app.menuOpen) return;
   }
   setPlaying(true);
+  if (id === 'c' && !ingat('hint-tata', '')) {
+    setTimeout(() => {
+      if (app.cur !== 'c' || app.menuOpen || app.busy || editor.aktif) return;
+      simpan('hint-tata', '1');
+      toast('Ketuk angka km, tahun, atau watermark untuk memindahkan dan mengubah ukurannya.', 6500);
+    }, 7000);
+  }
 }
 
 function closeMenu(id) {
@@ -282,6 +299,7 @@ function closeMenu(id) {
 }
 
 function openMenu() {
+  editor?.tutup(false);
   app.menuOpen = true;
   setPlaying(false);
   rec?.cancel(); rec = null;
@@ -313,6 +331,7 @@ function aktif() {
 
 // ---------- lembar ----------
 function openDrawer(id) {
+  editor?.tutup(false);
   closeDrawers();
   el[id].classList.remove('hidden');
   el.backdrop.classList.remove('hidden');
@@ -334,6 +353,7 @@ function ukuranVideo() {
 
 async function exportRun() {
   if (!app.model || app.exporting) return;
+  editor?.tutup(false);
   closeDrawers();
   const id = app.menuOpen ? 'c' : app.cur;
   if (!exportSupported()) return recordRun(id);
@@ -460,6 +480,7 @@ function frame(now) {
   if (!mode || !app.model) return;
   const fin = app.playing && mode.update(dt * app.speed);
   mode.render(dt);
+  editor?.sync();
   rec?.frame();
   if (fin && !app.finished) onFinish();
 
@@ -609,10 +630,10 @@ function bind() {
 
   addEventListener('resize', () => { if (app.exporting) return; aturBingkai(); if (!app.menuOpen) app.modes[app.cur]?.resize(); });
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { if (!el.backdrop.classList.contains('hidden')) return closeDrawers(); if (!app.menuOpen && !app.busy) openMenu(); return; }
+    if (e.key === 'Escape') { if (editor?.aktif) return editor.tutup(); if (!el.backdrop.classList.contains('hidden')) return closeDrawers(); if (!app.menuOpen && !app.busy) openMenu(); return; }
     if (e.target && /input|textarea/i.test(e.target.tagName) && e.target.type !== 'range') return;
     const mode = app.modes[app.cur];
-    if (app.menuOpen || app.busy || !mode) return;
+    if (app.menuOpen || app.busy || !mode || editor?.aktif) return;
     aktif();
     if (e.key === ' ') { e.preventDefault(); el.btnPlay.click(); }
     else if (e.key === 'ArrowRight') mode.seekS(mode.s + mode.duration / 40);
@@ -630,6 +651,7 @@ async function boot() {
   setPlaying(false);
   buildLayers2d();
   bind();
+  editor = initEditor(app, { setPlaying, bolehEdit: () => app.cur === 'c' && !app.menuOpen && !app.busy && !app.exporting && !!app.model });
   lensify($$('.lens'));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   muatGlobe();
