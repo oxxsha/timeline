@@ -19,8 +19,8 @@ export function paintFrame(ctx, source, W, H, h = {}, attribution = '') {
   ctx.fillText(h.title || '', W / 2, H * 0.115);
   ctx.font = `500 ${15 * u}px Poppins, system-ui, sans-serif`;
   ctx.fillText(h.sub || '', W / 2, H * 0.115 + 28 * u);
-  ctx.font = `400 ${8.5 * u}px Poppins, system-ui, sans-serif`;
-  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.font = `400 ${7.5 * u}px Poppins, system-ui, sans-serif`;
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
   const lines = wrap(ctx, attribution, W - 24 * u);
   lines.forEach((l, i) => ctx.fillText(l, W / 2, H - 10 * u - (lines.length - 1 - i) * 11 * u));
   ctx.shadowBlur = 0;
