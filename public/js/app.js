@@ -13,6 +13,7 @@ import { Mode1 } from './mode1.js';
 import { recordingSupported, createRecorder } from './recorder.js';
 import { exportSupported, exportVideo } from './exporter.js';
 import { openExportDialog, renderScreen, showVideo, resAktif, ukuranVideo } from './video.js';
+import { pakaiData } from './usage.js';
 import { initLanding, landingAktif } from './landing.js';
 import { lensify } from './glass.js';
 import { renderTutorial, tebakOs } from './tutorial.js';
@@ -173,6 +174,7 @@ async function loadFile(file) {
     saveTrip(ds);
     openMenu();
     useDataset(ds, file.name);
+    if (!ds.contoh) pakaiData(app.model.stats.totalKm);
     toast(`${group(ds.trips.length)} perjalanan dimuat.`);
   } catch (e) {
     console.error(e);
@@ -655,13 +657,17 @@ async function boot() {
   requestAnimationFrame(frame);
 
   let ds = await readTrip();
+  const milikSendiri = !!ds && !ds.contoh;
   if (!ds) {
     try {
       const r = await fetch('data/timeline.json', { cache: 'no-cache' });
       if (r.ok) ds = await r.json();
     } catch { /* tidak ada data bawaan */ }
   }
-  if (ds?.trips?.length) useDataset(ds, 'data tersimpan');
+  if (ds?.trips?.length) {
+    useDataset(ds, 'data tersimpan');
+    if (milikSendiri) pakaiData(app.model.stats.totalKm);
+  }
   else {
     el.menuLead.textContent = 'Ubah Linimasa Google Maps jadi video peta sinematik.';
     el.emptyBox.classList.remove('hidden');

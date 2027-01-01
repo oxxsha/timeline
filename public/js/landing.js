@@ -1,34 +1,10 @@
-// Beranda publik: parallax (Parallax.js + gulir), muncul-saat-digulir, dan angka "sudah digunakan".
+// Beranda publik: efek gulir dan angka pemakaian.
 import { group } from './util.js';
 import { onUsage, loadUsage } from './usage.js';
 
-const LIB = [
-  'https://cdn.jsdelivr.net/npm/parallax-js@3.1.0/dist/parallax.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/parallax/3.1.0/parallax.min.js',
-];
 const diam = matchMedia('(prefers-reduced-motion: reduce)');
 const $ = (s) => document.querySelector(s);
-let parallax = null, aktif = true, antre = false;
-
-const muat = (src) => new Promise((ok, gagal) => {
-  const s = document.createElement('script');
-  s.src = src; s.async = true; s.onload = ok; s.onerror = gagal;
-  document.head.appendChild(s);
-});
-
-// gerak mengikuti kursor / giroskop; kalau pustakanya tidak bisa diambil, beranda tetap jalan tanpa efek ini
-async function pasangParallax() {
-  if (diam.matches) return;
-  for (const src of LIB) {
-    try {
-      await muat(src);
-      if (!window.Parallax) continue;
-      parallax = new window.Parallax($('#scene'), { selector: '.layer', relativeInput: false, scalarX: 5, scalarY: 4, frictionX: 0.08, frictionY: 0.08 });
-      if (!aktif) parallax.disable();
-      return;
-    } catch { /* coba sumber berikutnya */ }
-  }
-}
+let aktif = true, antre = false;
 
 function gulir() {
   antre = false;
@@ -39,7 +15,6 @@ function gulir() {
   const stage = $('#stage');
   stage.style.transform = y ? `translate3d(0, ${-Math.min(y, h) * 0.28}px, 0)` : '';
   stage.style.opacity = y ? String(Math.max(0.28, 1 - (y / h) * 0.85)) : '';
-  if (y < h * 1.2) for (const el of document.querySelectorAll('#scene .shift')) el.style.transform = `translate3d(0, ${-y * el.dataset.speed}px, 0)`;
 }
 
 // angka menghitung naik ke nilai baru
@@ -59,7 +34,7 @@ function hitungNaik(el, ke) {
 
 export function landingAktif(v) {
   aktif = v;
-  if (v) { parallax?.enable(); $('#menu').scrollTop = 0; } else parallax?.disable();
+  if (v) $('#menu').scrollTop = 0;
   gulir();
 }
 
@@ -74,19 +49,14 @@ export function initLanding() {
     else document.getElementById(ke).scrollIntoView({ behavior, block: 'start' });
   });
 
-  const io = new IntersectionObserver((daftar) => {
-    for (const d of daftar) if (d.isIntersecting) { d.target.classList.add('in'); io.unobserve(d.target); }
-  }, { root: menu, threshold: 0.12 });
-  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
-
-  onUsage(({ total, lokal }) => {
-    // tanpa angka global, jangan mengaku-ngaku: tampilkan hitungan perangkat ini saja
-    const global = total != null;
-    $('#usagePill').hidden = !global;
-    if (global) hitungNaik($('[data-count="total"]'), total);
-    hitungNaik($('[data-count="shown"]'), global ? total : lokal);
-    $('#proofLabel').textContent = global ? 'video sudah diunduh' : 'video diunduh di perangkat ini';
+  onUsage(({ orang, km }) => {
+    // tampil hanya kalau ada angka asli dari server
+    $('#usage').hidden = !orang;
+    if (!orang) return;
+    hitungNaik($('#usageOrang'), orang);
+    if (km >= 1e6) {
+      $('#usageKm').textContent = (km / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' juta';
+    } else hitungNaik($('#usageKm'), km);
   });
   loadUsage();
-  pasangParallax();
 }
