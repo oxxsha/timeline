@@ -8,7 +8,8 @@
     "data": "node scripts/build-data.mjs",
     "geocode": "node scripts/geocode.mjs",
     "dev": "node scripts/serve.mjs",
-    "build": "node scripts/vendor-three.mjs"
+    "build": "node scripts/vendor-three.mjs",
+    "test": "node --test scripts/tes-api.mjs"
   },
   "dependencies": {
     "three": "0.170.0"

@@ -5,6 +5,7 @@ Putar ulang perjalananmu dari export **Linimasa Google Maps** (Android `Timeline
 | Mode | Isi |
 |------|-----|
 | **Sinematik** | Bola bumi berputar → menukik ke satelit HD → jejak neon tergambar, busur penerbangan, nama kota, odometer km → mundur memperlihatkan semua rute. Video unduhan sama persis dengan layar (9:16, 1:1, atau ukuran layar). |
+| **Sinematik v2** (bawaan) | Bumi 3D malam hari: kamera miring dengan cakrawala, relief gunung, lampu kota, jejak neon berpendar, bab "TRIP 01 / 13" per perjalanan jauh, penutup rekap. Butuh WebGL2; kalau tidak ada, otomatis memakai Sinematik klasik. Ganti di Pengaturan → Video. |
 | **Jelajah** | Peta interaktif: geser, cubit/zoom, kamera ikuti, pill `+N km`. |
 | Space-Time Cube & Time Warp (3D) | Disembunyikan. Aktifkan dengan `MODE_3D = true` di `public/js/app.js`. |
 
@@ -16,13 +17,15 @@ Tampilan kaca (liquid glass): efek bias di tepi kaca hanya jalan di browser berb
 
 | Tab | Isi |
 |-----|-----|
-| **Garis** | Gaya (solid, putus, titik, tipis, komet), pendar, 54 palet warna + Warni/Satu/RGB/Waktu/Gradiasi |
+| **Garis** | Gaya (solid, putus, titik, tipis, komet), 54 palet warna + Warni/Satu/RGB/Waktu/Gradiasi |
 | **Peta** | Satelit/Gelap/Polos, pembuka bola bumi, kamera dan kendaraan mode Jelajah |
-| **Video** | Judul, watermark, ukuran, durasi, outro (Klasik, Rekap angka, Kartu pos, Konstelasi, Kembang api, Kredit film, Ke angkasa), foto, musik |
+| **Video** | Judul di pembuka (opsional, kosong = tidak tampil), outro (Klasik, Rekap angka, Kartu pos, Konstelasi, Kembang api, Kredit film, Ke angkasa) |
 | **Privasi** | Sensor rumah / kerja / tempat singgah, radius 100 m – 5 km, buram, nama daerah |
 | **Data** | Saring tanggal, ganti file, hapus data |
 
 **Sensor** membuang titik di dalam radius sebelum model dibuat, jadi berlaku untuk video, peta jelajah, label, dan pencarian nama daerah. Pusat area digeser acak per perangkat supaya lingkarannya tidak menunjuk rumah. Ini hanya menyensor tampilan: `data/timeline.json` yang ikut di-deploy tetap berisi lokasi lengkap.
+
+Resolusi, bentuk, durasi, watermark, judul, foto, dan musik ada di lembar **Buat video**.
 
 ## Jalankan lokal
 
@@ -33,6 +36,16 @@ npm run dev          # http://localhost:5173
 ```
 
 Tanpa `npm install` pun jalan: three.js akan dimuat dari CDN (jsDelivr/unpkg).
+
+## Penghitung "video sudah dibuat"
+
+Angka di beranda naik setiap kali pengunjung menyimpan atau membagikan video. Butuh satu kali pemasangan:
+
+1. Buka proyek di Vercel, tab **Storage** (atau **Marketplace**), pilih **Upstash** lalu **Redis**, paket gratis.
+2. Sambungkan database itu ke proyek ini. Vercel mengisi `KV_REST_API_URL` dan `KV_REST_API_TOKEN` sendiri.
+3. **Redeploy**.
+
+Selama belum dipasang, angkanya disembunyikan dan bagian lain situs tetap jalan. Hitungan mulai dari 0.
 
 ## Deploy ke Vercel
 
@@ -77,6 +90,9 @@ Atau tanpa script: buka situsnya, klik **Pilih file Timeline** / **Ganti file** 
 - `public/js/model.js` menghaluskan rute (Catmull-Rom centripetal), memproyeksikan ke Web Mercator, dan menyediakan pencarian posisi menurut waktu.
 - `public/js/tiles.js` adalah mesin peta tile mini tanpa library (cache, fallback tile induk, penjahit tekstur 3D).
 - `cinema.js` (mode sinematik, jalur kamera dihitung di muka), `globe.js` (bola bumi WebGL), `glass.js` (efek kaca).
+- `video.js` (pilih resolusi 240p–1440p, layar render, hasil), `counter.js`, `usage.js`, `reaksi.js` + `api.js` → `api/stats.js` (satu endpoint untuk semua angka bersama; tes: `npm test`).
+- `planet.js` (globe beranda), `tema.js` (terang/gelap), `efek.js` (lucide, lenis, gsap, rough notation dari CDN), `bintang.js` (langit parallax).
+- `editor.js` + `tata.js` (ketuk km / tahun / watermark di mode sinematik: geser, ubah ukuran, mode 1 baris; posisinya tersimpan di perangkat dan ikut ke video).
 - Sinematik dan Jelajah memakai canvas 2D. Mode 3D memakai three.js (`mode2.js`, `mode3.js`, perkakas di `three-kit.js`).
 
 ### three.js
@@ -87,6 +103,8 @@ Versi dipatok ke `0.170.0`. Urutan pemuatan: `public/vendor/three/` (disalin saa
 | Sumber | Dipakai untuk | Catatan |
 |--------|---------------|---------|
 | Sentinel-2 cloudless 2024 oleh [EOX](https://s2maps.eu) | satelit jarak jauh + tekstur bola bumi | **CC BY-NC-SA 4.0, non-komersial**, wajib atribusi (sudah tampil di layar) |
+| NASA Black Marble 2016 (GIBS) | lampu kota di Sinematik v2 | jika gagal dimuat, diganti pendar di daftar kota |
+| Terrain Tiles (AWS Open Data) | relief gunung di Sinematik v2 | jika gagal dimuat, permukaan jadi rata |
 | Esri World Imagery | detail HD saat zoom dekat, dan cadangan jika EOX gagal | ikuti ketentuan Esri |
 | CARTO (data © OpenStreetMap) | peta gelap | atribusi tampil di layar |
 
@@ -97,7 +115,7 @@ Pilihan peta ada di Pengaturan: Satelit HD, Gelap, Polos. Jika satu sumber gagal
 ```
 public/            ← di-deploy
   index.html, css/style.css
-  js/  app.js  cinema.js  globe.js  glass.js  tutorial.js  mode1.js  mode2.js  mode3.js  model.js  tiles.js
+  js/  app.js  video.js  counter.js  cinema.js  editor.js  tata.js  globe.js  glass.js  tutorial.js  mode1.js  mode2.js  mode3.js  model.js  tiles.js
        three-host.js  three-kit.js  parse-timeline.js  util.js
        palet.js  garis.js  outro.js  sensor.js  pengaturan.js
   data/contoh.json     ← data contoh fiktif untuk tombol "Lihat contoh"
