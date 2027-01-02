@@ -2,42 +2,21 @@
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privasi</title>
 <style>body{font:16px/1.6 system-ui,sans-serif;max-width:640px;margin:auto;padding:24px;background:#020610;color:#e5e7eb}a{color:#64d2ff}</style></head><body>
 <h1>Privasi</h1>
-<p>Singkatnya: file Timeline, foto, dan musik kamu diolah di browser dan tidak diunggah ke server web ini. Tidak perlu akun, nama, atau email. Tapi beberapa fitur tetap butuh koneksi ke pihak lain, dijelaskan di bawah.</p>
-
-<h2>Yang tetap di perangkatmu</h2>
-<ul>
-<li>Isi file Timeline, foto (termasuk info waktunya), dan musik.</li>
-<li>Pembuatan video.</li>
-<li>Data perjalanan terakhir, nama daerah, pengaturan, dan penghitung disimpan di browser ini supaya tidak perlu memuat ulang.</li>
-</ul>
-
-<h2>Yang dikirim ke server web ini</h2>
-<ul>
-<li><b>Statistik pengguna:</b> saat kamu memakai file sendiri, dikirim tanda "pengguna baru" (sekali per browser) dan tambahan total kilometer. Hanya dijumlahkan dengan angka pengguna lain.</li>
-<li><b>Unduhan:</b> saat video disimpan atau dibagikan, dikirim hitungan +1.</li>
-<li><b>Anti-spam:</b> alamat IP diubah menjadi kode acak (hash) yang terhapus otomatis setelah 20 detik.</li>
-</ul>
-<p>Rute, koordinat, tanggal, nama tempat, foto, dan video tidak ikut dikirim ke server ini.</p>
-
+<p>File Timeline.json, foto, dan musik diproses di browser kamu, tidak diunggah ke server web ini.</p>
 <h2>Yang dikirim ke pihak lain</h2>
 <ul>
-<li><b>OpenStreetMap (Nominatim):</b> titik-titik rute, bisa termasuk sekitar rumah atau kantor, untuk mencari nama daerah. Matikan di Pengaturan → Tampilan sebelum memuat file kalau tidak mau.</li>
-<li><b>Penyedia peta (EOX, Esri, CARTO):</b> meminta gambar peta untuk wilayah yang ditampilkan, jadi mereka bisa tahu kira-kira daerah mana yang dilihat.</li>
-<li><b>Vercel (hosting), Upstash (penyimpan angka), jsDelivr, unpkg, cdnjs, dan Google Fonts:</b> menerima data koneksi biasa seperti alamat IP dan jenis browser, sesuai kebijakan masing-masing.</li>
+<li>Titik-titik rute, termasuk sekitar rumah atau tempat kerja, dikirim ke OpenStreetMap (Nominatim) untuk mencari nama daerah. Bisa dimatikan di Pengaturan → Tampilan.</li>
+<li>Saat kamu menyimpan atau membagikan video, situs menambah satu angka di penghitung bersama. Data perjalanan tidak ikut dikirim. Untuk mencegah hitungan ganda, alamat IP disimpan dalam bentuk acak (hash) selama 20 detik.</li>
+<li>Penyedia peta (EOX, Esri, CARTO) menerima permintaan gambar untuk wilayah yang ditampilkan.</li>
+<li>Hosting dan penyedia pustaka (misalnya jsDelivr dan Google Fonts) menerima data koneksi biasa seperti alamat IP.</li>
 </ul>
-
-<h2>Cara menghapus data</h2>
+<h2>Yang disimpan di perangkat</h2>
+<p>Data perjalanan terakhir, nama daerah, dan pengaturan disimpan di browser ini. Tombol "Hapus data tersimpan" di menu menghapus data perjalanan; menghapus data situs di browser menghapus semuanya.</p>
+<h2>Sumber peta</h2>
 <ul>
-<li>Pengaturan → <b>Hapus data tersimpan</b> menghapus data perjalanan dan nama daerah.</li>
-<li>Untuk menghapus semuanya, hapus data situs lewat pengaturan browser.</li>
-<li>Angka gabungan di server tidak bisa ditarik kembali per orang, karena tidak disimpan siapa menyumbang berapa.</li>
-</ul>
-
-<h2>Tips aman</h2>
-<ul>
-<li>File Timeline berisi lokasi rumah dan kebiasaanmu. Jangan dikirim ke orang lain atau grup.</li>
-<li>Sebelum membagikan video, cek apakah rumah, sekolah, atau kantormu terlihat.</li>
-<li>Di perangkat bersama, hapus data setelah selesai.</li>
+<li>Sentinel-2 cloudless (<a href="https://s2maps.eu">s2maps.eu</a>) oleh EOX IT Services GmbH, berisi data Copernicus Sentinel 2024 yang dimodifikasi. Lisensi CC BY-NC-SA 4.0 (tidak untuk komersial).</li>
+<li>Imagery © Esri, Maxar, Earthstar Geographics.</li>
+<li>Peta gelap © OpenStreetMap contributors © CARTO.</li>
 </ul>
 <p><a href="./">Kembali</a></p>
 </body></html>

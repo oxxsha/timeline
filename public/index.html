@@ -11,9 +11,10 @@
   <title>Time Traveler</title>
   <meta name="description" content="Putar ulang perjalananmu dari Google Maps Timeline jadi video peta sinematik.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23020610'/%3E%3Cpath d='M6 22c5-12 9 4 13-6s5-4 7-8' fill='none' stroke='%2364d2ff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <script>(function(){var t;try{t=localStorage.getItem('tt-tema')}catch(e){}document.documentElement.dataset.tema=t||(matchMedia('(prefers-color-scheme: light)').matches?'terang':'gelap')})()</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700;800&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/landing.css">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -38,6 +39,8 @@
 
   <!-- ===== beranda ===== -->
   <section id="menu">
+    <canvas id="bintang" aria-hidden="true"></canvas>
+    <div id="menuIsi">
     <nav class="nav" aria-label="Utama">
       <div class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="9"/><path d="M7 22c5-12 9 4 13-6s4-4 5-7"/><circle cx="7" cy="22" r="2.2"/><circle cx="25" cy="9" r="2.2"/></svg><span>Time Traveler</span></div>
       <div class="nav-links">
@@ -45,28 +48,37 @@
         <button class="navlink" type="button" data-scroll="cara">Cara pakai</button>
       </div>
       <div class="nav-right">
-        <button class="glass capsule lens" data-open="tutorial">Tutorial</button>
-        <button class="glass icon lens" data-open="settings" aria-label="Pengaturan">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+        <button class="tombol bulat" type="button" id="btnTema">
+          <svg class="ik-bulan" data-lucide="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+          <svg class="ik-surya" data-lucide="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></svg>
+        </button>
+        <button class="tombol teks" type="button" data-open="tutorial">Tutorial</button>
+        <button class="tombol bulat" type="button" data-open="settings" aria-label="Pengaturan">
+          <svg data-lucide="sliders-horizontal" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
         </button>
       </div>
     </nav>
 
     <header class="hero">
-      <div class="hero-copy">
-        <h1>Putar ulang<br>perjalananmu.</h1>
+      <div class="hero-judul">
+        <h1>Putar ulang<br><span class="coret">perjalananmu.</span></h1>
         <p class="sub">Linimasa Google Maps jadi video peta sinematik: bola bumi, satelit HD, rute bercahaya. Dibuat langsung di perangkatmu.</p>
+      </div>
 
-        <p class="usage" id="usage" hidden><span><b id="usageOrang">0</b> orang sudah pakai web ini</span><span><b id="usageKm">0</b> km diputar ulang</span></p>
+      <figure class="planet" id="planet" tabindex="0" role="img" aria-label="Bola bumi, geser untuk memutar">
+        <canvas aria-hidden="true"></canvas>
+        <figcaption>Geser untuk memutar</figcaption>
+      </figure>
 
+      <div class="hero-aksi">
         <div class="home">
           <p class="lead" id="menuLead">Memuat…</p>
           <div id="dataBox" class="hidden">
             <div class="stats" id="menuChips"></div>
-            <button class="btn primary" id="btnCine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>Putar sinematik</button>
+            <button class="btn primary" id="btnCine"><svg data-lucide="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>Putar sinematik</button>
             <div class="duo">
               <button class="btn" id="btnExplore">Jelajahi peta</button>
-              <button class="btn" id="btnRecordMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>Unduh video</button>
+              <button class="btn" id="btnRecordMenu"><svg data-lucide="download" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>Unduh video</button>
             </div>
           </div>
           <div id="emptyBox" class="hidden">
@@ -83,33 +95,62 @@
           </div>
           <p class="hint hidden" id="areaNote"></p>
         </div>
+
+        <div class="usage">
+          <div class="kartu glass" id="usage" hidden><b id="usageOrang">0</b><span>orang sudah pakai</span></div>
+          <div class="kartu glass" id="usageKmBox" hidden><b id="usageKm">0</b><span>km diputar ulang</span><em id="usageBumi"></em></div>
+          <div class="kartu glass lebar hidden" id="meter"><div class="odo" id="odo" role="img"></div><span>video sudah dibuat</span></div>
+        </div>
       </div>
     </header>
 
     <main class="page">
       <section id="cara" class="block">
-        <h2>Cara pakai</h2>
+        <h2><span class="coret">Cara pakai</span></h2>
         <ol class="flow">
-          <li><h3>Ekspor Linimasa</h3><p>Ambil file JSON dari Google Maps di HP. <button class="link" type="button" data-open="tutorial">Lihat panduannya</button></p></li>
-          <li><h3>Pilih filenya</h3><p>Seret ke halaman atau pilih dari penyimpanan.</p></li>
-          <li><h3>Render dan simpan</h3><p>Pilih resolusi, tunggu sebentar, lalu bagikan.</p></li>
+          <li><i data-lucide="file-down"></i><h3>Ekspor Linimasa</h3><p>Ambil file JSON dari Google Maps di HP. <button class="link" type="button" data-open="tutorial">Lihat panduannya</button></p></li>
+          <li><i data-lucide="folder-open"></i><h3>Pilih filenya</h3><p>Seret ke halaman atau pilih dari penyimpanan.</p></li>
+          <li><i data-lucide="clapperboard"></i><h3>Render dan simpan</h3><p>Pilih resolusi, tunggu sebentar, lalu bagikan.</p></li>
         </ol>
       </section>
 
       <section id="fitur" class="block">
-        <h2>Fitur</h2>
+        <h2><span class="coret">Fitur</span></h2>
         <dl class="fitur">
-          <div><dt>Video sinematik</dt><dd>Dari bola bumi menukik ke satelit, lengkap dengan rute, nama kota, dan odometer.</dd></div>
-          <div><dt>Bisa diatur</dt><dd>Resolusi 240p sampai 1440p, watermark sendiri, foto, dan musik.</dd></div>
-          <div><dt>Privasi</dt><dd>File diolah di browser. Yang keluar hanya permintaan peta, pencarian nama daerah (bisa dimatikan), serta hitungan pengguna, jarak total, dan unduhan.</dd></div>
+          <div><i data-lucide="film"></i><dt>Video sinematik</dt><dd>Dari bola bumi menukik ke satelit, lengkap dengan rute, nama kota, dan odometer.</dd></div>
+          <div><i data-lucide="sliders-horizontal"></i><dt>Bisa diatur</dt><dd>Resolusi 240p sampai 1440p, watermark sendiri, foto, dan musik.</dd></div>
+          <div><i data-lucide="shield-check"></i><dt>Privasi</dt><dd>File diolah di browser. Yang keluar hanya permintaan peta, pencarian nama daerah (bisa dimatikan), serta hitungan pengguna, jarak total, dan unduhan.</dd></div>
         </dl>
       </section>
 
+      <section id="reaksi" class="block">
+        <h2><span class="coret">Suka sama web ini?</span></h2>
+        <p>Ketuk yang kamu suka: globe, gunung, atau apinya.</p>
+        <div class="reaksi-grid">
+          <article class="reaksi-kartu" data-jenis="globe" data-label="Globe">
+            <button type="button"><canvas width="112" height="112" aria-hidden="true"></canvas><b>0</b></button>
+            <small></small>
+            <canvas class="terbang" aria-hidden="true"></canvas>
+          </article>
+          <article class="reaksi-kartu" data-jenis="gunung" data-label="Gunung">
+            <button type="button"><canvas width="112" height="112" aria-hidden="true"></canvas><b>0</b></button>
+            <small></small>
+            <canvas class="terbang" aria-hidden="true"></canvas>
+          </article>
+          <article class="reaksi-kartu" data-jenis="api" data-label="Api">
+            <button type="button"><canvas width="112" height="112" aria-hidden="true"></canvas><b>0</b></button>
+            <small></small>
+            <canvas class="terbang" aria-hidden="true"></canvas>
+          </article>
+        </div>
+        <p id="reaksiStatus" aria-live="polite"></p>
+      </section>
       <footer class="site-foot">
         <span>Peta: <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless 2024 © EOX</a> (modified Copernicus Sentinel data, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>) · © Esri, Maxar, Earthstar Geographics · © OpenStreetMap contributors © CARTO</span>
         <a class="link" href="privasi.html">Privasi</a>
       </footer>
     </main>
+    </div>
     <div id="dropHint"><div>Lepas file <b>Timeline</b> di sini</div></div>
   </section>
 
@@ -137,7 +178,7 @@
       <button id="btnPlay" aria-label="Jeda" title="Putar / jeda (Spasi)"></button>
       <input id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Linimasa">
       <button id="btnSpeed" aria-label="Kecepatan" title="Kecepatan">1×</button>
-      <button id="btnDownload" aria-label="Unduh video" title="Unduh video">
+      <button id="btnDownload" aria-label="Buat video" title="Buat video">
         <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.500-4.500M12 15l4.500-4.500M5 20h14"/></svg>
       </button>
     </div>
@@ -152,12 +193,10 @@
     <div class="seg" id="segTab"><span class="thumb"></span><button type="button" data-v="garis">Garis</button><button type="button" data-v="peta">Peta</button><button type="button" data-v="video">Video</button><button type="button" data-v="privasi">Privasi</button><button type="button" data-v="data">Data</button></div>
     <div class="drawer-body">
       <div data-page="garis">
-        <canvas id="pratinjau" class="pratinjau" aria-label="Pratinjau garis"></canvas>
+        <canvas id="pratinjau" class="coba-garis" aria-label="Pratinjau garis"></canvas>
         <section class="grup">
           <h3>Gaya garis</h3>
           <div class="pilih lima" id="pilihGaris" role="radiogroup" aria-label="Gaya garis"></div>
-          <label>Pendar</label>
-          <div class="seg" id="segPendar"><span class="thumb"></span><button type="button" data-v="mati">Mati</button><button type="button" data-v="lembut">Lembut</button><button type="button" data-v="sedang">Sedang</button></div>
         </section>
         <section class="grup">
           <h3>Warna jalur <em id="namaWarna"></em></h3>
@@ -184,16 +223,14 @@
 
       <div data-page="video">
         <section class="grup">
-          <h3>Teks</h3>
-          <div class="field"><span>Judul</span><input id="judul" placeholder="Judul perjalanan" maxlength="40"></div>
-          <div class="field"><span>Watermark</span><input id="wmText" placeholder="Kosong = tanpa" maxlength="24" autocomplete="off"></div>
+          <h3>Gaya sinematik</h3>
+          <div class="seg" id="segSinema"><span class="thumb"></span><button type="button" data-v="v2">v2 · 3D malam</button><button type="button" data-v="v1">Klasik</button></div>
+          <p class="hint">Outro, pembuka bola bumi, dan tata letak teks yang bisa digeser hanya berlaku di Klasik. v2 punya pembuka dan penutup sendiri.</p>
         </section>
         <section class="grup">
-          <h3>Format</h3>
-          <label>Ukuran</label>
-          <div class="seg" id="segRasio"><span class="thumb"></span><button type="button" data-v="layar">Layar</button><button type="button" data-v="9:16">9:16</button><button type="button" data-v="1:1">1:1</button></div>
-          <label>Durasi</label>
-          <div class="seg" id="segDurasi"><span class="thumb"></span><button type="button" data-v="0">Otomatis</button><button type="button" data-v="15">15 dtk</button><button type="button" data-v="30">30 dtk</button><button type="button" data-v="60">60 dtk</button></div>
+          <h3>Judul di pembuka</h3>
+          <div class="field"><input id="judulSet" placeholder="Kosong = tanpa judul" maxlength="40" autocomplete="off" aria-label="Judul di pembuka"></div>
+          <p class="hint">Opsional. Judul hanya muncul kalau diisi.</p>
         </section>
         <section class="grup">
           <h3>Outro</h3>
@@ -201,13 +238,7 @@
           <p class="hint" id="ketOutro"></p>
           <button class="btn" type="button" id="btnLihatOutro">Lihat outro</button>
         </section>
-        <section class="grup">
-          <h3>Media</h3>
-          <div class="field"><span>Foto</span><input type="file" id="foto" accept="image/*" multiple></div>
-          <div class="field"><span>Musik</span><input type="file" id="musik" accept="audio/*"></div>
-          <p class="hint">Foto muncul sesuai waktu pengambilannya. Musik masuk ke video yang diunduh.</p>
-        </section>
-        <button class="btn primary" id="btnRecord">Buat video…</button>
+        <button class="btn primary" type="button" id="btnBuatSet">Resolusi, musik, dan buat video…</button>
       </div>
 
       <div data-page="privasi">
@@ -221,6 +252,20 @@
             <div class="seg" id="segBlur"><span class="thumb"></span><button type="button" data-v="nyala">Diburamkan</button><button type="button" data-v="mati">Rute dipotong saja</button></div>
             <p class="hint">Titik di dalam radius dibuang dari video, peta, dan nama daerah. Pusat area sengaja digeser acak supaya lingkarannya tidak menunjuk rumahmu. File asli di perangkat tidak diubah.</p>
           </div>
+        </section>
+        <section class="grup">
+          <h3>Nama kota</h3>
+          <div class="seg" id="segLblKota"><span class="thumb"></span><button type="button" data-v="nyala">Tampil</button><button type="button" data-v="mati">Sembunyi</button></div>
+          <h3>Nama gunung (v2)</h3>
+          <div class="seg" id="segLblGunung"><span class="thumb"></span><button type="button" data-v="nyala">Tampil</button><button type="button" data-v="mati">Sembunyi</button></div>
+          <h3>HUD teks kiri (v2)</h3>
+          <div class="seg" id="segHud"><span class="thumb"></span><button type="button" data-v="lengkap">Lengkap</button><button type="button" data-v="kaca">Kaca</button><button type="button" data-v="minimal">KM saja</button><button type="button" data-v="mati">Mati</button></div>
+          <h3>Efek 3D (v2)</h3>
+          <div class="seg" id="segRelief"><span class="thumb"></span><button type="button" data-v="normal">Normal</button><button type="button" data-v="tinggi">Tinggi</button><button type="button" data-v="ekstrem">Ekstrem</button></div>
+          <h3>Outro v2</h3>
+          <div class="seg" id="segOutroV2"><span class="thumb"></span><button type="button" data-v="angka">Angka</button><button type="button" data-v="orbit">Orbit</button><button type="button" data-v="angkasa">Angkasa</button></div>
+          <h3>Bar bioskop (v2)</h3>
+          <div class="seg" id="segEfek"><span class="thumb"></span><button type="button" data-v="nyala">Nyala</button><button type="button" data-v="mati">Mati</button></div>
         </section>
         <section class="grup">
           <h3>Nama daerah</h3>
@@ -246,6 +291,43 @@
     </div>
   </section>
 
+  <!-- ===== lembar: buat video ===== -->
+  <section id="bikin" class="drawer glass hidden" role="dialog" aria-label="Buat video">
+    <div class="drawer-head"><h2>Buat video</h2><button class="x" data-close aria-label="Tutup">✕</button></div>
+    <div class="drawer-body">
+      <div class="form">
+        <label>Resolusi</label>
+        <div class="res" id="resGrid" role="group" aria-label="Resolusi"></div>
+        <dl class="spek">
+          <div><dt>Ukuran</dt><dd id="specUkuran"></dd></div>
+          <div><dt>Perkiraan file</dt><dd id="specFile"></dd></div>
+          <div><dt>Lama render</dt><dd><span class="sinyal" id="specLama" role="img"></span></dd></div>
+        </dl>
+        <label>Bentuk</label>
+        <div class="seg" id="segRasio"><span class="thumb"></span><button data-v="layar">Layar</button><button data-v="9:16">9:16</button><button data-v="1:1">1:1</button><button data-v="device">Device</button></div>
+        <div id="devKotak" hidden>
+          <div class="field"><select id="devPilih" aria-label="Pilih device"></select></div>
+          <div class="duo"><div class="field"><input id="devW" type="number" inputmode="numeric" min="100" aria-label="Lebar"></div><div class="field"><input id="devH" type="number" inputmode="numeric" min="100" aria-label="Tinggi"></div></div>
+        </div>
+        <label>Kelancaran (FPS)</label>
+        <div class="seg" id="segFps"><span class="thumb"></span><button type="button" data-v="30">30 fps</button><button type="button" data-v="60">60 fps</button><button type="button" data-v="120">120 fps</button></div>
+        <label>Durasi</label>
+        <div class="seg" id="segDurasi"><span class="thumb"></span><button data-v="0">Otomatis</button><button data-v="15">15 dtk</button><button data-v="30">30 dtk</button><button data-v="60">60 dtk</button></div>
+        <label for="wm">Watermark</label>
+        <div class="field"><input id="wm" placeholder="© oxsha" maxlength="28" autocomplete="off"></div>
+        <label for="judul">Judul di pembuka (opsional)</label>
+        <div class="field"><input id="judul" placeholder="Kosong = tanpa judul" maxlength="40" autocomplete="off"></div>
+        <details>
+          <summary>Foto dan musik</summary>
+          <div class="field"><span>Foto</span><input type="file" id="foto" accept="image/*" multiple></div>
+          <div class="field"><span>Musik</span><input type="file" id="musik" accept="audio/*"></div>
+          <p>Foto muncul sesuai waktu pengambilannya. Musik ikut masuk ke video.</p>
+        </details>
+      </div>
+    </div>
+    <button class="btn primary" id="btnRecord">Mulai render</button>
+  </section>
+
   <!-- ===== lembar: tutorial ===== -->
   <section id="tutorial" class="drawer glass hidden" role="dialog" aria-label="Tutorial ambil Linimasa">
     <div class="drawer-head"><h2>Ambil file Linimasa</h2><button class="x" data-close aria-label="Tutup">✕</button></div>
@@ -264,15 +346,14 @@
       <div id="finishStats"><div class="big" id="finishBig"></div><div class="grid" id="finishGrid"></div></div>
       <div class="btns">
         <button class="btn primary" id="btnReplay">Ulangi</button>
-        <button class="btn" id="btnFinishDl">Unduh video</button>
+        <button class="btn" id="btnFinishDl">Buat video</button>
         <button class="btn" id="btnToMenu">Beranda</button>
       </div>
     </div>
   </section>
 
-  <div id="loading" class="loading" role="status">
-    <svg class="loader" viewBox="0 0 96 64" aria-hidden="true"><path class="ghost" d="M10 48C28 4 42 66 58 30S78 22 86 14"/><path class="run" pathLength="100" d="M10 48C28 4 42 66 58 30S78 22 86 14"/><circle cx="10" cy="48" r="4"/><circle class="end" cx="86" cy="14" r="4"/></svg>
-    <div id="loadingText">Memuat…</div></div>
+  <div id="loading" class="loading">
+    <svg class="jalur" viewBox="0 0 96 40" aria-hidden="true"><path class="dasar" d="M6 32C20 4 34 40 48 22S74 30 90 8"/><path class="isi" pathLength="100" d="M6 32C20 4 34 40 48 22S74 30 90 8"/></svg><div id="loadingText">Memuat…</div></div>
   <div id="toast" role="status"></div>
   <input type="file" id="fileInput" accept=".json,application/json" hidden>
 
