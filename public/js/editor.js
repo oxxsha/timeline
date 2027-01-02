@@ -1,11 +1,11 @@
 // Ketuk teks di video -> muncul garis putus-putus. Geser untuk pindah, tarik sudut / cubit untuk ukuran.
 // Teks tidak bisa dihapus: skala dibatasi dan bloknya selalu ditahan di dalam bingkai.
-import { tata, BATAS, simpanTata, resetTata } from './tata.js';
+import { tata, BATAS, simpanTata, resetTata, WM_BAWAAN } from './tata.js';
 
 const NAMA = { km: 'Jarak (km)', tahun: 'Tahun', info: 'Km + tahun', wm: 'Watermark' };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-export function initEditor(app, { setPlaying, bolehEdit }) {
+export function initEditor(app, { setPlaying, bolehEdit, onTeks }) {
   const box = document.createElement('div');
   box.id = 'selbox'; box.className = 'hidden';
   box.innerHTML = '<i data-h></i><i data-h></i><i data-h></i><i data-h></i>';
@@ -14,6 +14,7 @@ export function initEditor(app, { setPlaying, bolehEdit }) {
   const bar = document.createElement('div');
   bar.id = 'edbar'; bar.className = 'glass hidden';
   bar.innerHTML = `<div class="ed-title"><b></b><span>Geser untuk pindah · tarik sudut atau cubit untuk ukuran</span></div>
+    <input class="ed-teks" maxlength="28" placeholder="${WM_BAWAAN}" aria-label="Teks watermark">
     <div class="ed-row">
       <button data-a="kecil" aria-label="Perkecil">A−</button>
       <button data-a="besar" aria-label="Perbesar">A+</button>
@@ -33,7 +34,11 @@ export function initEditor(app, { setPlaying, bolehEdit }) {
     const r = kanvas().getBoundingClientRect(), k = cine().vw / r.width;
     return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
   };
-  const kena = (p) => Object.entries(cine().boxes).find(([, b]) => p.x > b.x - 10 && p.x < b.x + b.w + 10 && p.y > b.y - 10 && p.y < b.y + b.h + 10)?.[0];
+  const kena = (p) => {
+    const dalam = (b, t) => p.x >= b.x - t && p.x <= b.x + b.w + t && p.y >= b.y - t && p.y <= b.y + b.h + t;
+    const jarak = (b) => (dalam(b, 0) ? 0 : 1e4) + Math.abs(p.y - (b.y + b.h / 2));
+    return Object.entries(cine().boxes).filter(([, b]) => dalam(b, 10)).sort((a, b) => jarak(a[1]) - jarak(b[1]))[0]?.[0];
+  };
 
   function buka(k) {
     if (!pilih) { tadinyaMain = app.playing; setPlaying(false); }
@@ -55,9 +60,11 @@ export function initEditor(app, { setPlaying, bolehEdit }) {
   }
   function segar() {
     bar.querySelector('b').textContent = NAMA[pilih];
-    const satu = tata.info1;
+    const satu = pilih === 'wm' ? tata.wm1 : tata.info1;
+    const input = bar.querySelector('.ed-teks');
+    input.classList.toggle('hidden', pilih !== 'wm');
+    if (document.activeElement !== input) input.value = tata.wmTeks;
     const b = bar.querySelector('[data-a="baris"]');
-    b.classList.toggle('hidden', pilih === 'wm'); // watermark memang sudah satu baris
     b.classList.toggle('on', satu);
     b.setAttribute('aria-pressed', satu);
     sync();
@@ -71,7 +78,7 @@ export function initEditor(app, { setPlaying, bolehEdit }) {
     const r = kanvas().getBoundingClientRect(), k = r.width / cine().vw;
     Object.assign(box.style, { left: r.left + b.x * k - 8 + 'px', top: r.top + b.y * k - 3 + 'px', width: b.w * k + 16 + 'px', height: b.h * k + 6 + 'px' });
     // bilah alat menjauh dari teks yang sedang diatur
-    bar.classList.toggle('atas', (b.y + b.h / 2) > cine().vh * 0.5);
+    bar.classList.toggle('atas', document.activeElement?.classList.contains('ed-teks') || (b.y + b.h / 2) > cine().vh * 0.5);
   }
 
   // ubah ukuran dengan titik tengah tetap
@@ -154,15 +161,29 @@ export function initEditor(app, { setPlaying, bolehEdit }) {
     mulaiGestur();
   });
 
+  const input = bar.querySelector('.ed-teks');
+  input.addEventListener('focus', sync);
+  input.addEventListener('input', () => {
+    tata.wmTeks = input.value;
+    simpanTata();
+    onTeks?.(input.value);
+    cine().render();
+    sync();
+  });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+
   bar.addEventListener('click', (e) => {
     const a = e.target.closest('button')?.dataset.a;
     if (!a || !pilih) return;
     if (a === 'kecil') skala(pilih, tata[pilih].s / 1.15);
     else if (a === 'besar') skala(pilih, tata[pilih].s * 1.15);
     else if (a === 'baris') {
-      tata.info1 = !tata.info1;
-      if (tata.info1) Object.assign(tata.info, { x: tata.km.x, y: tata.km.y });
-      pilih = tata.info1 ? 'info' : 'km';
+      if (pilih === 'wm') tata.wm1 = !tata.wm1;
+      else {
+        tata.info1 = !tata.info1;
+        if (tata.info1) Object.assign(tata.info, { x: tata.km.x, y: tata.km.y });
+        pilih = tata.info1 ? 'info' : 'km';
+      }
       cine().render();
       segar();
     } else if (a === 'reset') {

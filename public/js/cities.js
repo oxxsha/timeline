@@ -73,6 +73,9 @@ export function routeText(m, T) {
   return seq.slice(-4).join(' → ');
 }
 
+// baca langsung dari penyimpanan: impor extras.js di sini bikin impor melingkar
+const tampil = (k) => { try { return localStorage.getItem(k) !== 'mati'; } catch { return true; } };
+
 export function drawCities(ctx, m, T, cam, W, vw, vh) {
   const boxes = [];
   ctx.save();
@@ -80,7 +83,7 @@ export function drawCities(ctx, m, T, cam, W, vw, vh) {
   ctx.textAlign = 'center'; ctx.lineJoin = 'round';
   const kota = new Set(CITIES.map((c) => c.name));
   // hanya yang sudah dilewati: kota besar dulu, lalu nama daerah terbaru
-  const lewat = passedCities(m).filter((c) => c.T <= T).sort((a, b) => kota.has(b.name) - kota.has(a.name) || b.T - a.T);
+  const lewat = passedCities(m).filter((c) => c.T <= T && tampil(kota.has(c.name) ? 'lblKota' : 'daerah')).sort((a, b) => kota.has(b.name) - kota.has(a.name) || b.T - a.T);
   for (const c of lewat) {
     const big = kota.has(c.name);
     ctx.font = `${big ? 700 : 500} ${big ? 13 : 10}px -apple-system, Inter, system-ui, sans-serif`;

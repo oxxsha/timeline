@@ -1,5 +1,21 @@
 // Ukuran video, durasi, filter tanggal, foto perjalanan, dan musik latar.
-export const studio = { rasio: 'layar', durasi: 0, foto: [], musik: null };
+export const studio = { rasio: 'layar', durasi: 0, fps: 30, foto: [], musik: null, device: '3840x2160' };
+
+export const DEVICE = [
+  ['UHD 4K', 3840, 2160], ['Laptop', 1280, 800], ['Laptop L', 1440, 900], ['Laptop XL', 1680, 1050],
+  ['iPhone SE', 320, 568], ['iPhone 8', 375, 667], ['iPhone 8+', 414, 736], ['iPhone X', 375, 812],
+  ['iPad', 768, 1024], ['iPad Pro', 1024, 1366], ['Galaxy S5', 360, 640], ['Pixel 2', 411, 731],
+  ['Pixel 2 XL', 411, 823], ['Nexus 5X / 6P', 411, 731], ['Nexus 7', 600, 960], ['Nexus 10', 800, 1280],
+];
+
+// lebar / tinggi bingkai video; 0 = ikut layar HP
+export function rasioAngka(r = studio.rasio) {
+  if (r === '9:16') return 9 / 16;
+  if (r === '1:1') return 1;
+  if (r !== 'device') return 0;
+  const [w, h] = studio.device.split('x').map(Number);
+  return w >= 100 && h >= 100 ? Math.min(3, Math.max(1 / 3, w / h)) : 16 / 9;
+}
 
 export function filterDs(ds, dari, sampai) {
   const hari = (t) => new Date((t + (ds.tz || 0) * 60) * 1000).toISOString().slice(0, 10);

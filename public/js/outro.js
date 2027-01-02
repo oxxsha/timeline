@@ -32,7 +32,7 @@ function angka(m) {
   const st = m.stats, y0 = parts(m.t0, m.tz).y, y1 = parts(m.t1, m.tz).y;
   return {
     km: st.totalKm, trip: st.nTrips, hari: st.activeDays, kota: jumlahKota(m), jauh: st.longestKm,
-    tahun: y0 === y1 ? String(y0) : `${y0} – ${y1}`, judul: judulTuring(m) || 'Perjalananku',
+    tahun: y0 === y1 ? String(y0) : `${y0} – ${y1}`, judul: judulTuring(),
   };
 }
 
@@ -89,7 +89,8 @@ function kartu({ ctx, vw, vh, u, tau, m }) {
   ctx.drawImage(jepret, -W / 2, -H / 2, W, H);
   const muncul = smoothstep(0.9, 1.5, tau), dasar = H / 2;
   tulis(ctx, a.judul, 0, dasar + 32 * u, 19 * u, { tebal: 800, warna: '#14233c', alpha: muncul, maks: W });
-  tulis(ctx, `${group(a.km)} km  ·  ${a.trip} perjalanan  ·  ${a.tahun}`, 0, dasar + 54 * u, 11 * u, { warna: '#55657d', alpha: muncul, maks: W });
+  // tanpa judul, baris angka naik ke tengah bingkai bawah
+  tulis(ctx, `${group(a.km)} km  ·  ${a.trip} perjalanan  ·  ${a.tahun}`, 0, dasar + (a.judul ? 54 : 40) * u, (a.judul ? 11 : 13) * u, { warna: '#55657d', alpha: muncul, maks: W });
   // cap
   const cap = smoothstep(1.7, 2, tau);
   if (cap > 0) {
@@ -129,7 +130,7 @@ function konstelasi({ ctx, vw, vh, u, tau, m, px }) {
   const p = smoothstep(1.4, 2.2, tau);
   tulis(ctx, 'RASI PERJALANAN', vw / 2, vh * 0.74, 11 * u, { tebal: 700, warna: '#9fdcff', alpha: p });
   tulis(ctx, a.judul, vw / 2, vh * 0.74 + 30 * u, 24 * u, { tebal: 800, alpha: p, maks: vw - 32 });
-  tulis(ctx, `${group(a.km)} km  ·  ${a.tahun}`, vw / 2, vh * 0.74 + 52 * u, 13 * u, { alpha: p * 0.85 });
+  tulis(ctx, `${group(a.km)} km  ·  ${a.tahun}`, vw / 2, vh * 0.74 + (a.judul ? 52 : 24) * u, 13 * u, { alpha: p * 0.85 });
 }
 
 function kembang({ ctx, vw, vh, u, tau, m }) {
@@ -164,7 +165,7 @@ function kembang({ ctx, vw, vh, u, tau, m }) {
   const p = smoothstep(0.5, 1.2, tau), s = lerp(0.6, 1, easeInOutCubic(p));
   tulis(ctx, group(a.km * smoothstep(0.5, 2.4, tau)) + ' km', vw / 2, vh * 0.44, 52 * u * s, { tebal: 800, alpha: p, maks: vw - 24 });
   tulis(ctx, a.judul, vw / 2, vh * 0.44 + 32 * u, 16 * u, { alpha: p, maks: vw - 32 });
-  tulis(ctx, 'sampai jumpa di perjalanan berikutnya', vw / 2, vh * 0.44 + 56 * u, 11.5 * u, { tebal: 500, warna: '#9fdcff', alpha: smoothstep(2.2, 3, tau), maks: vw - 32 });
+  tulis(ctx, 'sampai jumpa di perjalanan berikutnya', vw / 2, vh * 0.44 + (a.judul ? 56 : 34) * u, 11.5 * u, { tebal: 500, warna: '#9fdcff', alpha: smoothstep(2.2, 3, tau), maks: vw - 32 });
 }
 
 function kredit({ ctx, vw, vh, u, tau, To, m }) {
@@ -173,7 +174,7 @@ function kredit({ ctx, vw, vh, u, tau, To, m }) {
   const semua = passedCities(m).map((c) => c.name);
   const maks = 16, nama = semua.length <= maks ? semua : Array.from({ length: maks }, (_, i) => semua[Math.floor((i * semua.length) / maks)]);
   const isi = [
-    [a.judul, 24, 800], [a.tahun, 13, 500, '#9fdcff'], [''],
+    ...(a.judul ? [[a.judul, 24, 800]] : []), [a.tahun, 13, 500, '#9fdcff'], [''],
     ...(nama.length ? [['DAERAH YANG DILEWATI', 10.5, 700, '#9fb3c8'], ...nama.map((n) => [n, 17, 600])] : []),
     ...(semua.length > nama.length ? [[`+ ${semua.length - nama.length} lainnya`, 12, 500, '#9fb3c8']] : []),
     [''], ['JARAK', 10.5, 700, '#9fb3c8'], [`${group(a.km)} km`, 20, 800],

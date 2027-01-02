@@ -7,17 +7,18 @@ import { paint, saveStyle } from './colors.js';
 import { sensorDs, zonaPeta } from './sensor.js';
 import { initPengaturan, ketSensor, gambarPratinjau } from './pengaturan.js';
 import { saveTrip, readTrip, clearTrip } from './panel.js';
-import { studio, filterDs, loadPhotos } from './studio.js';
+import { studio, filterDs, loadPhotos, rasioAngka } from './studio.js';
 import { opts, setOpt, jumlahKota } from './extras.js';
-import { loadAreas, routeText } from './cities.js';
+import { loadAreas } from './cities.js';
 import { Cinema } from './cinema.js';
+import { Cinema2 } from './cinema2.js';
 import { Mode1 } from './mode1.js';
-import { recordingSupported, createRecorder } from './recorder.js';
-import { exportSupported, exportVideo } from './exporter.js';
-import { openExportDialog, renderScreen, showVideo, resAktif, ukuranVideo } from './video.js';
+import { initVideo } from './video.js';
+import { muatHitungan } from './counter.js';
+import { tata, namaWm, simpanTata } from './tata.js';
+import { lensify } from './glass.js';
 import { pakaiData } from './usage.js';
 import { initLanding, landingAktif } from './landing.js';
-import { lensify } from './glass.js';
 import { renderTutorial, tebakOs } from './tutorial.js';
 import { initEditor } from './editor.js';
 
@@ -27,7 +28,7 @@ const MODE_3D = false;
 const ID = (i) => document.getElementById(i);
 const el = Object.fromEntries(['cine', 'map2d', 'map3d', 'shade', 'hud', 'hudTitle', 'hudSub', 'nowtag', 'menu', 'menuLead', 'menuChips', 'dataBox', 'emptyBox',
   'dataNote', 'areaNote', 'topbar', 'modeSwitch', 'controls', 'scrub', 'btnPlay', 'btnSpeed', 'btnRecenter', 'attrib', 'backdrop', 'settings', 'tutorial', 'steps',
-  'finish', 'finishStats', 'finishBig', 'finishGrid', 'loading', 'loadingText', 'toast', 'fileInput'].map((i) => [i, ID(i)]));
+  'finish', 'finishStats', 'finishBig', 'finishGrid', 'bikin', 'loading', 'loadingText', 'toast', 'fileInput'].map((i) => [i, ID(i)]));
 
 const simpan = (k, v) => { try { localStorage.setItem(k, v); } catch { /* penuh */ } };
 const ingat = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -37,19 +38,20 @@ export const app = {
   host: null, layers2d: { base: null, labels: null, detail: null }, sat: null, satLike: true, basemap: ingat('peta', 'sat'), chainIdx: 0, camMode: 'all',
   scrubbing: false, busy: false, exporting: false,
   toast, onManualCam(v) { el.btnRecenter.classList.toggle('hidden', !v || app.menuOpen); },
-  // satu baris pendek: watermark pilihan pengguna + kredit peta (lisensi peta mewajibkan sumbernya disebut)
-  credits() {
-    const peta = app.basemap === 'none' ? '' : !app.satLike ? '© OSM, CARTO'
-      : app.sat === SOURCES.eox ? '© EOX, Esri' : '© Esri';
-    const baris = [opts.wm, peta].filter(Boolean).join('  ·  ');
-    return baris ? [baris] : [];
+  // watermark pilihan pengguna + kredit peta yang singkat (kredit wajib ada sesuai lisensi peta); pendek = satu baris
+  credits(globe, pendek = false) {
+    const nama = namaWm();
+    const peta = app.basemap === 'none' ? '' : !app.satLike ? '© OpenStreetMap, CARTO'
+      : app.sat === SOURCES.eox ? (globe ? '© EOX (CC BY-NC-SA)' : '© EOX (CC BY-NC-SA), Esri') : '© Esri, Maxar';
+    if (!peta) return [nama];
+    return pendek ? [`${nama}  |  ${peta}`] : [nama, peta];
   },
 };
 
 const ICON_PAUSE = '<svg viewBox="0 0 24 24" class="fill"><rect x="6" y="5" width="4" height="14" rx="1.4"/><rect x="14" y="5" width="4" height="14" rx="1.4"/></svg>';
 const ICON_PLAY = '<svg viewBox="0 0 24 24" class="fill"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.5-6.5a1 1 0 0 0 0-1.800L9.500 4.600A1 1 0 0 0 8 5.500z"/></svg>';
 
-let editor = null;
+let editor = null, video = null;
 
 // ---------- util UI ----------
 let toastTimer = 0;
@@ -110,7 +112,20 @@ function buildLayers2d() {
     app.layers2d.base = L;
   } else app.layers2d.base = null;
   app.layers2d.detail = src === SOURCES.eox ? new TileLayer(SOURCES.esri, { cors: true }) : null;
-  el.attrib.textContent = [src && src.credit, app.layers2d.detail && SOURCES.esri.credit].filter(Boolean).join(' · ');
+  el.attrib.textContent = app.credits(false).slice(1).join('');
+}
+// Sinematik v2 (3D) atau klasik; keduanya menempati app.modes.c
+const sinema = {};
+function pilihSinema(v) {
+  sinema.v1 ??= new Cinema(app);
+  if (v === 'v2') sinema.v2 ??= new Cinema2(app);
+  const baru = v === 'v2' && sinema.v2.didukung ? sinema.v2 : sinema.v1;
+  if (v === 'v2' && baru === sinema.v1) toast('Perangkat ini tidak mendukung WebGL2, pakai sinematik klasik.');
+  if (app.modes.c === baru) return;
+  app.modes.c = baru;
+  baru.forced = null; baru.editing = false;
+  if (app.model) baru.setModel(app.model);
+  muatGlobe();
 }
 const muatGlobe = () => {
   const s = app.basemap === 'dark' ? [SOURCES.cartoDark] : app.basemap === 'none' ? [] : [SOURCES.eox, SOURCES.esri];
@@ -170,6 +185,7 @@ function useDataset(ds, label, tersaring = false) {
 
   el.menuLead.textContent = `${fmtDate(m.t0, m.tz)} – ${fmtDate(m.t1, m.tz)}`;
   el.menuChips.innerHTML = '';
+  if (!m.ds.contoh) pakaiData(st.totalKm);
   for (const [b, t] of [[group(st.totalKm), 'km ditempuh'], [group(st.nTrips), 'perjalanan'], [group(st.activeDays), 'hari aktif']]) {
     const d = document.createElement('div');
     d.innerHTML = `<b>${b}</b>${t}`;
@@ -217,7 +233,6 @@ async function loadFile(file) {
     saveTrip(ds);
     openMenu();
     useDataset(ds, file.name);
-    if (!ds.contoh && app.model) pakaiData(app.model.stats.totalKm);
     if (app.model) toast(`${group(ds.trips.length)} perjalanan dimuat.`);
   } catch (e) {
     console.error(e);
@@ -248,7 +263,7 @@ async function getMode(id) {
 
 // ukuran kanvas sinematik mengikuti rasio video yang dipilih
 function aturBingkai() {
-  const r = { '9:16': 9 / 16, '1:1': 1 }[studio.rasio];
+  const r = rasioAngka();
   const c = el.cine, main = !app.menuOpen && app.cur === 'c' && r;
   if (main) {
     let w = Math.min(innerWidth, innerHeight * r), h = w / r;
@@ -321,7 +336,7 @@ async function start(id) {
     if (app.menuOpen) return;
   }
   setPlaying(true);
-  if (id === 'c' && !ingat('hint-tata', '')) {
+  if (id === 'c' && !ingat('hint-tata', '') && app.modes.c.bisaEdit !== false) {
     setTimeout(() => {
       if (app.cur !== 'c' || app.menuOpen || app.busy || editor.aktif) return;
       simpan('hint-tata', '1');
@@ -333,10 +348,10 @@ async function start(id) {
 function closeMenu(id) {
   app.menuOpen = false;
   el.menu.classList.add('hidden');
+  landingAktif(false);
   el.topbar.classList.remove('hidden');
   el.controls.classList.remove('hidden');
   el.cine.classList.toggle('hidden', id !== 'c');
-  landingAktif(false);
   aktif();
 }
 
@@ -344,16 +359,18 @@ function openMenu() {
   editor?.tutup(false);
   app.menuOpen = true;
   setPlaying(false);
-  rec?.cancel(); rec = null;
+  video?.batal();
   app.modes[app.cur]?.leave();
   app.cur = 'c';
   el.cine.classList.remove('hidden');
   el.menu.classList.remove('hidden');
+  landingAktif(true);
+  el.toast.classList.remove('on');
+  el.menu.scrollTop = 0;
+  muatHitungan();
   for (const k of ['topbar', 'controls', 'finish', 'hud', 'shade', 'attrib', 'nowtag', 'btnRecenter', 'map2d', 'map3d']) el[k].classList.add('hidden');
   document.body.classList.remove('idle');
-  el.toast.classList.remove('on');
   aturBingkai();
-  landingAktif(true);
 }
 
 function setPlaying(v) {
@@ -369,7 +386,7 @@ function aktif() {
   document.body.classList.remove('idle');
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-    if (app.playing && !app.menuOpen && !app.scrubbing && el.settings.classList.contains('hidden')) document.body.classList.add('idle');
+    if (app.playing && !app.menuOpen && !app.scrubbing && el.backdrop.classList.contains('hidden')) document.body.classList.add('idle');
   }, 2800);
 }
 
@@ -382,116 +399,13 @@ function openDrawer(id) {
   aktif();
 }
 function closeDrawers() {
-  for (const k of ['settings', 'tutorial', 'backdrop']) el[k].classList.add('hidden');
-}
-
-// ---------- unduh video ----------
-let rec = null;
-
-// detik video yang akan jadi (untuk perkiraan ukuran file)
-function durasiVideo() {
-  const id = app.menuOpen ? 'c' : app.cur;
-  if (id !== 'c') return app.modes[id].duration / (app.speed || 1) + 0.8;
-  return app.modes.c.waktu().total + 0.8;
-}
-
-function setRasio(v) {
-  studio.rasio = v; simpan('rasio', v); segs.segRasio(v);
-  aturBingkai(); app.modes[app.cur]?.resize();
-}
-const segarWatermark = () => { ID('wmText').value = opts.wm; };
-
-function mintaVideo() {
-  if (!app.model || app.exporting) return;
-  editor?.tutup(false);
-  closeDrawers();
-  setPlaying(false);
-  openExportDialog({ detik: durasiVideo(), onRatio: setRasio, onWatermark: segarWatermark, onStart: exportRun });
-}
-
-async function exportRun() {
-  if (!app.model || app.exporting) return;
-  const id = app.menuOpen ? 'c' : app.cur;
-  if (!exportSupported()) return recordRun(id);
-  closeMenu(id);
-  if (!(await activate(id, { restart: true }))) return;
-  const mode = app.modes[id], sinema = id === 'c';
-  const source = sinema ? el.cine : id === 1 ? el.map2d : app.host.renderer.domElement;
-  const res = resAktif(), size = ukuranVideo(res.p);
-  let cancelled = false;
-  const layar = renderScreen({ size, res, musik: !!studio.musik, onCancel: () => { cancelled = true; } });
-  app.exporting = true; app.busy = true; setPlaying(false);
-  try {
-    layar.stage('peta');
-    if (sinema) {
-      await muatGlobe();
-      mode.setExport(size);
-    } else {
-      // kanvas sumber dibuat sepadat video, lalu dipotong tengah sesuai rasio
-      app.exportScale = Math.max(size.W / source.clientWidth, size.H / source.clientHeight);
-      mode.resize();
-      mode.busy ??= () => false;
-    }
-    const hasil = await exportVideo({
-      mode, source, size, bitrate: res.bitrate, speed: sinema ? 1 : app.speed, tail: sinema ? 0.8 : 4,
-      getHud: (selesai) => {
-        if (sinema) return mode.hud();
-        const st = app.model.stats;
-        return {
-          ...mode.hud(), route: routeText(app.model, mode.getT()),
-          end: selesai && {
-            judul: opts.judul,
-            rows: [[group(st.totalKm) + ' km', 'total jarak'], [String(jumlahKota(app.model)), 'kota dilewati'],
-              [fmtKm(st.longestKm) + ' km', 'perjalanan terjauh'], [String(st.activeDays), 'hari aktif']],
-          },
-        };
-      },
-      getAttribution: () => app.credits().join(' · '),
-      onStage: layar.stage,
-      onProgress: layar.progress,
-      isCancelled: () => cancelled,
-    });
-    if (hasil) {
-      showVideo(hasil.blob, hasil.ext, Math.min(hasil.W, hasil.H) + 'p');
-      if (hasil.bisu) toast('Browser ini tidak bisa memasukkan musik; video dibuat tanpa suara.', 7000);
-    }
-  } catch (e) {
-    console.error(e);
-    toast(`Gagal membuat video ${res.p}p: ${e?.message || e}. Coba resolusi lebih rendah.`, 8000);
-  } finally {
-    app.exporting = false; app.busy = false; app.exportScale = 0;
-    if (sinema) mode.setExport(null); else mode.resize();
-    layar.close();
-  }
-}
-
-// cadangan untuk browser tanpa WebCodecs: rekam real-time
-async function recordRun(id) {
-  if (!recordingSupported()) return toast('Browser ini belum mendukung rekam video. Coba Chrome atau Safari terbaru.', 6000);
-  closeMenu(id);
-  if (!(await activate(id, { restart: true }))) return;
-  const source = id === 'c' ? el.cine : id === 1 ? el.map2d : app.host.renderer.domElement;
-  const res = resAktif();
-  try {
-    app.exporting = true;
-    rec = createRecorder({
-      source,
-      size: ukuranVideo(res.p),
-      bitrate: res.bitrate,
-      getHud: () => app.modes[app.cur].hud(),
-      getAttribution: () => app.credits().join(' · '),
-      onDone: (blob, ext) => { rec = null; app.exporting = false; showVideo(blob, ext, res.p + 'p'); if (ext !== 'mp4') toast('Browser ini cuma bisa merekam WebM. Buka di Chrome atau Safari terbaru untuk MP4.', 9000); },
-      onFail: (e) => { rec = null; app.exporting = false; toast('Rekam gagal: ' + (e?.message || e), 6000); },
-    });
-  } catch (e) { app.exporting = false; return toast('Rekam gagal: ' + e.message, 6000); }
-  setPlaying(true);
-  toast('Merekam real-time. Biarkan sampai selesai.', 3000);
+  for (const k of ['settings', 'tutorial', 'bikin', 'backdrop']) el[k].classList.add('hidden');
 }
 
 function onFinish() {
   app.finished = true;
   setPlaying(false);
-  if (rec) { const r = rec; setTimeout(() => r.stop(), 1000); return; }
+  if (video.habis()) return;
   const st = app.model.stats, sinema = app.cur === 'c';
   el.finishStats.classList.toggle('hidden', sinema); // sinematik sudah menampilkan angkanya di kanvas
   el.finishBig.textContent = group(st.totalKm) + ' km';
@@ -519,7 +433,7 @@ function frame(now) {
   const fin = app.playing && mode.update(dt * app.speed);
   mode.render(dt);
   editor?.sync();
-  rec?.frame();
+  video.frame();
   if (fin && !app.finished) onFinish();
 
   const h = mode.hud();
@@ -556,9 +470,17 @@ function bindSettings() {
     if (app.model) { paint(app.model); buang3D(); }
   };
   initPengaturan({ seg, repaint, replan, sensorUlang, lihatOutro, gantiFile: () => el.fileInput.click() });
+  ID('btnBuatSet').addEventListener('click', () => { if (!app.model) return toast('Muat file dulu.'); setPlaying(false); video.buka(); });
+  seg('segSinema', ingat('sinema', 'v2'), (v) => {
+    simpan('sinema', v);
+    editor?.tutup(false);
+    pilihSinema(v);
+    if (!app.menuOpen && app.cur === 'c') { app.modes.c.enter(); sembunyikanSelesai(); app.modes.c.seekS(0); }
+  });
   seg('segGlobe', opts.globe, (v) => { setOpt('globe', v); replan(); });
   seg('segKamera', app.camMode, (v) => { app.camMode = v; const m = app.modes[1]; m.snap = true; if (m.manual) m.recenter(); });
   seg('segKendaraan', opts.kendaraan, (v) => setOpt('kendaraan', v));
+  for (const [id, k] of [['segLblKota', 'lblKota'], ['segLblGunung', 'lblGunung'], ['segHud', 'hud'], ['segRelief', 'relief'], ['segOutroV2', 'outroV2'], ['segEfek', 'efek']]) seg(id, opts[k], (v) => { setOpt(k, v); repaint(); });
   seg('segDaerah', opts.daerah, (v) => { setOpt('daerah', v); if (v === 'nyala' && app.model) fetchAreas(app.model); if (v === 'mati' && app.model) el.areaNote.classList.add('hidden'); });
   ID('btnHapus').onclick = async () => {
     await clearTrip();
@@ -566,14 +488,17 @@ function bindSettings() {
     location.reload();
   };
 
-  ID('judul').value = opts.judul;
-  ID('judul').addEventListener('input', (e) => setOpt('judul', e.target.value.trim()));
+  // judul ada di dua tempat (Pengaturan dan Buat video), isinya disamakan
+  const kolomJudul = [ID('judul'), ID('judulSet')];
+  for (const k of kolomJudul) {
+    k.value = opts.judul;
+    k.addEventListener('input', () => { setOpt('judul', k.value.trim()); for (const lain of kolomJudul) if (lain !== k) lain.value = k.value; });
+  }
   studio.rasio = ingat('rasio', 'layar');
   studio.durasi = +ingat('durasi', '0') || 0;
-  seg('segRasio', studio.rasio, setRasio);
-  segarWatermark();
-  ID('wmText').addEventListener('input', (e) => setOpt('wm', e.target.value.trim()));
-  seg('segPendar', opts.pendar, (v) => setOpt('pendar', v));
+  seg('segRasio', studio.rasio, (v) => { studio.rasio = v; simpan('rasio', v); aturBingkai(); app.modes[app.cur]?.resize(); });
+  studio.fps = +ingat('fps', '30') || 30;
+  seg('segFps', studio.fps, (v) => { studio.fps = +v; simpan('fps', v); });
   seg('segDurasi', studio.durasi, (v) => {
     studio.durasi = +v; simpan('durasi', v); replan();
     if (app.cur === 1) { app.speed = studio.durasi ? app.modes[1].duration / studio.durasi : 1; labelSpeed(); }
@@ -640,7 +565,10 @@ function bind() {
   ID('btnToMenu').onclick = openMenu;
   ID('btnReplay').onclick = () => { app.modes[app.cur].seekS(0); sembunyikanSelesai(); setPlaying(true); };
   el.btnRecenter.addEventListener('click', () => app.modes[1].recenter());
-  for (const i of ['btnRecord', 'btnDownload', 'btnRecordMenu', 'btnFinishDl']) ID(i).addEventListener('click', mintaVideo);
+  for (const i of ['btnDownload', 'btnRecordMenu', 'btnFinishDl']) ID(i).addEventListener('click', () => { setPlaying(false); video.buka(); });
+  const wm = ID('wm');
+  wm.value = tata.wmTeks;
+  wm.addEventListener('input', () => { tata.wmTeks = wm.value; simpanTata(); });
   for (const i of ['btnLoad', 'btnPick', 'btnPickTut']) ID(i).addEventListener('click', () => el.fileInput.click());
   el.fileInput.addEventListener('change', () => { if (el.fileInput.files[0]) loadFile(el.fileInput.files[0]); el.fileInput.value = ''; });
 
@@ -668,7 +596,6 @@ function bind() {
 
   addEventListener('resize', () => { if (app.exporting) return; aturBingkai(); if (!app.menuOpen) app.modes[app.cur]?.resize(); });
   addEventListener('keydown', (e) => {
-    if (document.querySelector('.overlay')) return;
     if (e.key === 'Escape') { if (editor?.aktif) return editor.tutup(); if (!el.backdrop.classList.contains('hidden')) return closeDrawers(); if (!app.menuOpen && !app.busy) openMenu(); return; }
     if (e.target && /input|textarea/i.test(e.target.tagName) && e.target.type !== 'range') return;
     const mode = app.modes[app.cur];
@@ -682,7 +609,7 @@ function bind() {
 
 // ---------- boot ----------
 async function boot() {
-  app.modes.c = new Cinema(app);
+  pilihSinema(ingat('sinema', 'v2'));
   app.modes[1] = new Mode1(app);
   if (MODE_3D) {
     for (const [v, t] of [['2', 'Cube'], ['3', 'Warp']]) el.modeSwitch.insertAdjacentHTML('beforeend', `<button data-v="${v}">${t}</button>`);
@@ -690,25 +617,30 @@ async function boot() {
   setPlaying(false);
   buildLayers2d();
   bind();
-  editor = initEditor(app, { setPlaying, bolehEdit: () => app.cur === 'c' && !app.menuOpen && !app.busy && !app.exporting && !!app.model });
-  lensify($$('.lens'));
+  editor = initEditor(app, {
+    setPlaying, onTeks: (t) => { ID('wm').value = t; },
+    bolehEdit: () => app.cur === 'c' && app.modes.c.bisaEdit !== false && !app.menuOpen && !app.busy && !app.exporting && !!app.model,
+  });
+  video = initVideo({
+    app, toast, setPlaying, closeMenu, activate, muatGlobe,
+    bukaLembar: openDrawer, tutupLembar: closeDrawers,
+    ubahBingkai: () => { aturBingkai(); app.modes[app.cur]?.resize(); },
+  });
+  muatHitungan();
   initLanding();
+  lensify($$('.lens'));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   muatGlobe();
   requestAnimationFrame(frame);
 
   let ds = await readTrip();
-  const milikSendiri = !!ds && !ds.contoh;
   if (!ds) {
     try {
       const r = await fetch('data/timeline.json', { cache: 'no-cache' });
       if (r.ok) ds = await r.json();
     } catch { /* tidak ada data bawaan */ }
   }
-  if (ds?.trips?.length) {
-    useDataset(ds, 'data tersimpan');
-    if (milikSendiri && app.model) pakaiData(app.model.stats.totalKm);
-  }
+  if (ds?.trips?.length) useDataset(ds, 'data tersimpan');
   else {
     el.menuLead.textContent = 'Ubah Linimasa Google Maps jadi video peta sinematik.';
     el.emptyBox.classList.remove('hidden');

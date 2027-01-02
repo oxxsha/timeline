@@ -101,7 +101,7 @@ export class TileLayer {
       img.decoding = 'async';
       img.onload = () => { e.state = 'ok'; e.t = performance.now(); e.img = img; this.ok++; this.active--; this._pump(); };
       img.onerror = () => {
-        e.state = 'err'; e.errAt = performance.now(); this.err++; this.active--;
+        e.state = 'err'; e.errAt = performance.now(); e.coba = (e.coba || 0) + 1; this.err++; this.active--;
         if (!this._failed && this.err >= 10 && this.ok === 0) { this._failed = true; if (this.onFail) this.onFail(this); }
         this._pump();
       };
@@ -122,7 +122,7 @@ export class TileLayer {
   }
 
   _need(e, prio) {
-    if (e.state === 'err' && performance.now() - e.errAt > 20000) e.state = 'idle';
+    if (e.state === 'err' && performance.now() - e.errAt > (e.coba < 3 ? 1000 : 20000)) e.state = 'idle';
     if (e.state === 'idle' || e.state === 'queued') { e.prio = prio; this.wanted.push(e); }
   }
 

@@ -271,7 +271,6 @@ export class Mode1 {
     }
 
     // jejak
-    const pendar = { mati: 0, lembut: 1, sedang: 1.8 }[opts.pendar] ?? 1;
     const gaya = opts.garis, ekor = gaya === 'komet', pl = palet(style);
     const grad = pl && gradasi(ctx, pl, vw, vh, s);
     const gr = (p, warna, lebar, alpha, inti = lebar) => gores(ctx, p, { warna, lebar, inti, alpha, gaya });
@@ -292,12 +291,12 @@ export class Mode1 {
       if (ekor) { gr(path, warna, 1.6, 0.3); continue; }
       tepi(path, 2.4, 0.3);
       gr(path, warna, 2.4, 0.55); // trip lama diredupkan
-      gr(path, warna, 6, 0.07 * pendar, 2.4); // pendar
+      gr(path, warna, 5, 0.07, 2.4); // pendar
     }
     // trip yang baru selesai: warna putih-mint memudar jadi warna aslinya
     for (const i of recent) {
       const tr = trips[i], w = 1 - clamp((s - sc[i].s1) / 2, 0, 1);
-      const warna = grad || rgbCss(mixRgb(tr.rgb, WHITE_MINT, w * w * 0.45));
+      const warna = grad || rgbCss(mixRgb(tr.rgb, WHITE_MINT, w * w * 0.5));
       const path = this._trace(ctx, tr, null);
       tepi(path, 2.4, 0.4);
       gr(path, warna, ekor ? 1.6 : 2.4 + 0.8 * w, ekor ? 0.3 + 0.4 * w : 0.55 + 0.4 * w);
@@ -321,15 +320,15 @@ export class Mode1 {
         if (ekor) {
           const jejak = this._trace(ctx, tr, upto, new Jejak()), panjang = Math.min(vw, vh) * 0.5;
           gr(jejak.ekor(), warna, 1.6, 0.3);
-          if (pendar) komet(ctx, jejak, warna, 20, panjang, 0.18 * pendar);
+          komet(ctx, jejak, warna, 20, panjang, 0.18);
           komet(ctx, jejak, warna, 10, panjang);
           komet(ctx, jejak, '#fff', 3.4, panjang * 0.3, 0.8);
         } else {
           const path = this._trace(ctx, tr, upto);
-          gr(path, warna, 10, 0.11 * pendar, 4.5);
+          gr(path, warna, 9, 0.13, 4.5);
           tepi(path, 4.5, 0.75);
           gr(path, warna, 4.5, 1);
-          gr(path, '#fff', 1.2, 0.5, 4.5);
+          gr(path, '#fff', 1.5, 0.9, 4.5);
         }
         ctx.globalAlpha = 1;
         sensor();

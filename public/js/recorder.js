@@ -24,8 +24,8 @@ export function paintFrame(ctx, source, W, H, h = {}, attribution = '') {
   ctx.fillText(h.sub || '', W / 2, atas + 28 * u);
   ctx.font = `600 ${13 * u}px -apple-system, Inter, system-ui, sans-serif`;
   if (!h.bawah) ctx.fillText(h.route || '', W / 2, atas + 50 * u, W - 24 * u);
-  ctx.font = `400 ${7.5 * u}px -apple-system, Inter, system-ui, sans-serif`;
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.font = `600 ${8.6 * u}px -apple-system, Inter, system-ui, sans-serif`;
+  ctx.fillStyle = 'rgba(255,255,255,0.68)';
   const lines = wrap(ctx, attribution, W - 24 * u);
   lines.forEach((l, i) => ctx.fillText(l, W / 2, H - 10 * u - (lines.length - 1 - i) * 11 * u));
   ctx.shadowBlur = 0;
@@ -51,13 +51,14 @@ const TYPES = ['video/mp4', 'video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'v
 export const recordingSupported = () =>
   typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
 
-export function createRecorder({ source, size, bitrate = 5e6, getHud, getAttribution, onDone, onFail }) {
+export function createRecorder({ source, maks = 720, getHud, getAttribution, onDone, onFail }) {
   const type = TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || '';
-  const { W, H } = size;
+  const W = Math.floor(Math.min(source.width, maks) / 2) * 2;
+  const H = Math.floor((W * source.height) / source.width / 2) * 2;
   const out = document.createElement('canvas');
   out.width = W; out.height = H;
   const ctx = out.getContext('2d');
-  const mr = new MediaRecorder(out.captureStream(30), { mimeType: type || undefined, videoBitsPerSecond: bitrate });
+  const mr = new MediaRecorder(out.captureStream(30), { mimeType: type || undefined, videoBitsPerSecond: 5e6 });
   const chunks = [];
   let cancelled = false;
   mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
@@ -67,7 +68,7 @@ export function createRecorder({ source, size, bitrate = 5e6, getHud, getAttribu
     const mime = mr.mimeType || type || 'video/webm';
     const blob = new Blob(chunks, { type: mime });
     if (blob.size < 5000) return onFail(new Error('hasil rekaman kosong'));
-    onDone(blob, mime.includes('mp4') ? 'mp4' : 'webm');
+    onDone(blob, mime.includes('mp4') ? 'mp4' : 'webm', { W, H });
   };
   mr.start(500);
   return {

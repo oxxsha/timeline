@@ -16,14 +16,13 @@ import { gambarSensor } from './sensor.js';
 import { OUTRO, latarOutro, atasOutro } from './outro.js';
 
 const HZ = 30;
-const PENDAR = { mati: 0, lembut: 1, sedang: 1.8 };
 const WARNA = ['#dfe9ff', '#ffe36e', '#6dffb0', '#ffa45c', '#ff5cb0', '#b98cff', '#6cc4ff'];
 const BULAN = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'okt', 'nov', 'des'];
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif';
 const FOKUS = { atas: 0.09, bawah: 0.29, sisi: 0.09 };
 const KOTA = new Set(CITIES.map((c) => c.name));
 // kota besar yang ditulis saat kamera menukik / melihat dari jauh, urut dari yang paling penting
-const BESAR = ('Jakarta,Surabaya,Bandung,Semarang,Yogyakarta,Surakarta,Cirebon,Malang,Medan,Makassar,Palembang,Denpasar,Kuala Lumpur,Singapura,'
+export const BESAR = ('Jakarta,Surabaya,Bandung,Semarang,Yogyakarta,Surakarta,Cirebon,Malang,Medan,Makassar,Palembang,Denpasar,Kuala Lumpur,Singapura,'
   + 'Bogor,Tegal,Pekalongan,Purwokerto,Tasikmalaya,Madiun,Kediri,Jember,Serang,Bekasi,Tangerang,Cilacap,Magelang,Kudus,Bandar Lampung,'
   + 'Padang,Pekanbaru,Batam,Jambi,Bengkulu,Banda Aceh,Pontianak,Palangkaraya,Banjarmasin,Samarinda,Balikpapan,Manado,Mataram,Kupang,Ambon,Jayapura,'
   + 'Johor Bahru,Penang,Melaka,Bangkok,Manila,Ho Chi Minh,Hanoi,Da Nang,Hong Kong,Guangzhou,Shanghai,Beijing,Seoul,Tokyo,Osaka,Dubai,Jeddah,Mekkah,Madinah,Istanbul,London,Paris,Sydney,'
@@ -92,11 +91,17 @@ export class Cinema {
     let w, h, dpr;
     if (this.forced) {
       const { W, H } = this.forced;
-      dpr = Math.min(W, H) / 430; // komposisi sama di semua resolusi, yang beda hanya kepadatan piksel
+      // sisi pendek logis selalu 430, jadi tata letaknya sama di semua resolusi
+      dpr = Math.min(W, H) / 430;
       w = W / dpr; h = H / dpr;
     } else {
       w = c.clientWidth || innerWidth; h = c.clientHeight || innerHeight;
       dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      // mode Device: pratinjau ditata persis seperti hasil ekspor (sisi pendek 430)
+      if (studio.rasio === 'device') {
+        const k = 430 / Math.min(w, h);
+        w *= k; h *= k; dpr /= k;
+      }
     }
     if (!w || !h) return;
     const berubah = Math.abs(w - this.vw) > 0.5 || Math.abs(h - this.vh) > 0.5;
@@ -265,11 +270,9 @@ export class Cinema {
     const W = 256 * 2 ** c.z;
     return { mx: c.x, my: c.y + (this.vh / 2 - this.fy) / W, zoom: c.z };
   }
-  // level zoom tile tambahan; video 2K boleh satu tingkat lebih tajam
-  _boost() { return clamp(Math.log2(this.dpr), 0, this.forced && Math.min(this.forced.W, this.forced.H) >= 1440 ? 2 : 1); }
   _tiles(ctx, view, alpha, opsi) {
     const L = this.app.layers2d;
-    const boost = this._boost();
+    const boost = clamp(Math.log2(this.dpr), 0, 1);
     const o = { fade: !this.forced, ...opsi };
     // citra Esri (detail HD) mengambil alih mulai zoom ~11
     const d = L.detail ? smoothstep(10.4, 11.6, view.zoom) : 0;
@@ -297,7 +300,7 @@ export class Cinema {
     if (L.detail) L.detail.beginFrame();
     const titik = [this.I * 0.64, this.I, this.I + 1, this.I + 2, this.I + 3.5, this.duration];
     for (const t of titik) {
-      const v = this._view(this.camAt(t)), d = L.detail ? smoothstep(10.4, 11.6, v.zoom) : 0, boost = this._boost();
+      const v = this._view(this.camAt(t)), d = L.detail ? smoothstep(10.4, 11.6, v.zoom) : 0, boost = clamp(Math.log2(this.dpr), 0, 1);
       if (L.base) L.base.want(v, this.vw, this.vh, d >= 1 ? 0 : boost);
       if (L.detail && d > 0) L.detail.want(v, this.vw, this.vh, boost);
     }
@@ -347,7 +350,7 @@ export class Cinema {
     // tile tujuan berikutnya dimuat diam-diam (tidak digambar)
     if (!this.forced || petaA < 1) {
       const v = this._view(this.camAt(Math.max(this.I, s + 1.4)));
-      const L = this.app.layers2d, d = L.detail ? smoothstep(10.4, 11.6, v.zoom) : 0, boost = this._boost();
+      const L = this.app.layers2d, d = L.detail ? smoothstep(10.4, 11.6, v.zoom) : 0, boost = clamp(Math.log2(dpr), 0, 1);
       if (L.base) L.base.want(v, vw, vh, d >= 1 ? 0 : boost, 1000);
       if (L.detail && d > 0) L.detail.want(v, vw, vh, boost, 1000);
     }
@@ -450,54 +453,56 @@ export class Cinema {
     }
 
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.globalCompositeOperation = 'source-over';
-    const g = PENDAR[opts.pendar] ?? 1;
-    // pendar digambar biasa (bukan 'lighter'), supaya tumpukan rute tidak jadi putih menyilaukan
+    // pendar digambar biasa, supaya tumpukan rute tidak jadi putih menyilaukan
     const goresan = (p2d, warna, lebar, alpha, inti) => gores(ctx, p2d, { warna, lebar: lebar * u, inti: inti * u, alpha: alpha * pudar, gaya });
     // palet gelap diberi garis tepi terang
     const tepi = (p2d, lebar, alpha) => { if (pl?.tepi) goresan(p2d, pl.tepi, lebar + 1.6, alpha, lebar); };
     // komet: rute lama tipis samar, lalu menguat saat semua rute diperlihatkan
     const samar = lerp(0.24, 0.62, smoothstep(this.akhirTrip, this.akhirTrip + 1.5, s));
     for (const [warna, p2d] of lama) {
-      if (ekor) { goresan(p2d, warna, 1.3, samar, 1.4); continue; }
-      if (g) goresan(p2d, warna, 4.5, 0.09 * g, 1.4);
-      tepi(p2d, 1.4, 0.4);
-      goresan(p2d, warna, 1.4, 0.68, 1.4);
+      if (ekor) { goresan(p2d, warna, 1.3, samar, 1.35); continue; }
+      goresan(p2d, warna, 4.6, 0.07, 1.35);
+      tepi(p2d, 1.35, 0.4);
+      goresan(p2d, warna, 1.35, 0.72, 1.35);
     }
     for (const o of baru) {
       if (ekor) {
-        goresan(o.p2d.ekor(), o.warna, 1, samar, 1.4);
+        goresan(o.p2d.ekor(), o.warna, 1, samar, 1.35);
         komet(ctx, o.p2d, o.warna, 5 * u, Math.min(vw, vh) * 0.5 * o.a, o.a * pudar);
         continue;
       }
-      if (g) goresan(o.p2d, o.warna, 6, (0.08 + 0.08 * o.a) * g, 1.7);
-      tepi(o.p2d, 1.7, 0.6);
-      goresan(o.p2d, o.warna, 1.7, 0.86, 1.7);
-      goresan(o.p2d, '#fff', 0.7, o.a * 0.35, 1.7);
+      goresan(o.p2d, o.warna, 6, 0.08 + 0.07 * o.a, 1.6);
+      tepi(o.p2d, 1.6, 0.6);
+      goresan(o.p2d, o.warna, 1.6, 0.86, 1.6);
+      goresan(o.p2d, '#fff', 0.7, o.a * 0.35, 1.6);
     }
     if (aktif) {
       if (ekor) {
-        goresan(aktif.p2d.ekor(), aktif.warna, 1, 0.24, 1.4);
+        goresan(aktif.p2d.ekor(), aktif.warna, 1, 0.24, 1.35);
         const panjang = Math.min(vw, vh) * 0.6;
-        if (g) komet(ctx, aktif.p2d, aktif.warna, 17 * u, panjang, 0.2 * g * pudar);
+        komet(ctx, aktif.p2d, aktif.warna, 17 * u, panjang, 0.2 * pudar);
         komet(ctx, aktif.p2d, aktif.warna, 8.5 * u, panjang, pudar);
         komet(ctx, aktif.p2d, '#fff', 2.8 * u, panjang * 0.3, 0.8 * pudar);
       } else {
-        if (g) { goresan(aktif.p2d, aktif.warna, 9, 0.07 * g, 2.6); goresan(aktif.p2d, aktif.warna, 5, 0.14 * g, 2.6); }
-        tepi(aktif.p2d, 2.6, 0.75);
-        goresan(aktif.p2d, aktif.warna, 2.6, 0.96, 2.6);
-        goresan(aktif.p2d, '#fff', 0.8, 0.45, 2.6);
+        ctx.globalCompositeOperation = 'lighter';
+        goresan(aktif.p2d, aktif.warna, 7.5, 0.1, 2.2);
+        ctx.globalCompositeOperation = 'source-over';
+        goresan(aktif.p2d, aktif.warna, 4.2, 0.16, 2.2);
+        tepi(aktif.p2d, 2.2, 0.75);
+        goresan(aktif.p2d, aktif.warna, 2.2, 0.96, 2.2);
+        goresan(aktif.p2d, '#fff', 0.7, 0.45, 2.2);
       }
     }
+    ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     if (kepala) {
-      const [x, y] = kepala, r = 13 * u;
-      const halo = ctx.createRadialGradient(x, y, 0, x, y, r);
-      halo.addColorStop(0, 'rgba(255,255,255,.45)'); halo.addColorStop(0.35, 'rgba(255,255,255,.14)'); halo.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      const [x, y] = kepala;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 13 * u);
+      g.addColorStop(0, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, 13 * u, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.arc(x, y, 3.4 * u, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, 3.2 * u, 0, Math.PI * 2); ctx.fill();
     }
   }
 
@@ -592,9 +597,11 @@ export class Cinema {
       isi.km = (f) => [baris([teks(title, 47 * a * f, 800, '#fff', -1.2 * a * f)], 52 * a * f * u)];
       isi.tahun = (f) => [baris([teks(sub, 15 * b * f, 600, 'rgba(255,255,255,.92)')], 22 * b * f * u), barisStat(b * f)];
     }
-    const kredit = this.app.credits();
+    const kredit = this.app.credits(this.useGlobe && s < this.I, tata.wm1);
     const w = tata.wm.s;
-    if (kredit.length) isi.wm = (f) => kredit.map((l) => baris([teks(l, 7.6 * w * f, 500, 'rgba(255,255,255,.5)')], 11 * w * f * u));
+    isi.wm = (f) => kredit.map((l, i) => (i === 0
+      ? baris([teks(l, 10 * w * f, 600, 'rgba(255,255,255,.76)')], 14 * w * f * u)
+      : baris([teks(l, 6.4 * w * f, 400, 'rgba(255,255,255,.44)')], 9 * w * f * u)));
 
     const ukur = (daftar) => {
       let lebar = 0;
@@ -631,7 +638,7 @@ export class Cinema {
       atas = clamp(atas, 6, Math.max(6, vh - h - 6));
       if (k === 'tahun' || k === 'info') {
         const dasar = k === 'tahun' ? base + 12 * u : base - daftar[0].tinggi * 0.78;
-        bawahAtas = dasar + daftar.reduce((n, b) => n + (b.alpha > 0 ? b.tinggi : 0), 0) + 6 * u;
+        bawahAtas = dasar + h + 4 * u;
       }
       blok.push({ k, x: cx - lebar / 2, y: atas, w: lebar, h, cx, baris: daftar, s: clamp(pos.s, ...BATAS[k]) });
     }
@@ -685,6 +692,7 @@ export class Cinema {
     const m = this.model;
     ctx.save();
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.globalCompositeOperation = 'lighter';
     const lewati = Math.max(1, Math.floor(m.trips.length / 300));
     for (let i = 0; i < m.trips.length; i += lewati) {
       const t = m.trips[i];
@@ -698,7 +706,7 @@ export class Cinema {
         pen = true;
       }
       ctx.strokeStyle = this._warna(t);
-      ctx.globalAlpha = 0.08 * (PENDAR[opts.pendar] ?? 1) * alpha; ctx.lineWidth = 5; ctx.stroke();
+      ctx.globalAlpha = 0.08 * alpha; ctx.lineWidth = 4.5; ctx.stroke();
       ctx.globalAlpha = 0.72 * alpha; ctx.lineWidth = 1.3; ctx.stroke();
     }
     ctx.restore();
@@ -719,8 +727,8 @@ export class Cinema {
     }
     ctx.globalAlpha = 1;
     const lebar = vw > 900;
-    const R = lebar ? Math.min(vh * 0.4, vw * 0.27) : Math.min(vw * 0.46, vh * 0.27);
-    const x = lebar ? vw * 0.69 : vw / 2, y = lebar ? vh * 0.5 : vh * 0.27;
+    const R = lebar ? Math.min(vh * 0.4, vw * 0.27) : Math.min(vw * 0.42, vh * 0.21);
+    const x = lebar ? vw * 0.69 : vw / 2, y = lebar ? vh * 0.5 : vh * 0.295;
     const m = this.model;
     let lat = -2, lng = 112;
     if (m && m.trips.length) {

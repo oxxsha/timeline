@@ -123,16 +123,15 @@ export function gambarPratinjau(jam) {
     jejak.lineTo(16 + t * (w - 32), h * (0.72 - 0.4 * t) + Math.sin(t * Math.PI * 3) * h * 0.18);
   }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const pendar = { mati: 0, lembut: 1, sedang: 1.8 }[opts.pendar] ?? 1;
   const gaya = opts.garis;
   if (gaya === 'komet') {
     gores(ctx, jejak.ekor(), { warna, lebar: 1.2, alpha: 0.22 });
-    if (pendar) komet(ctx, jejak, warna, 14, w * 0.75, 0.2 * pendar);
+    komet(ctx, jejak, warna, 14, w * 0.75, 0.2);
     komet(ctx, jejak, warna, 7, w * 0.75);
     komet(ctx, jejak, '#fff', 2.4, w * 0.22, 0.8);
   } else {
     const p = jejak.ekor();
-    if (pendar) gores(ctx, p, { warna, lebar: 11, inti: 3.4, alpha: 0.14 * pendar, gaya });
+    gores(ctx, p, { warna, lebar: 11, inti: 3.4, alpha: 0.14, gaya });
     if (pl?.tepi) gores(ctx, p, { warna: pl.tepi, lebar: 5.4, inti: 3.4, alpha: 0.75, gaya });
     gores(ctx, p, { warna, lebar: 3.4, gaya });
   }

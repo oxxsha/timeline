@@ -1,6 +1,11 @@
 // Beranda publik: efek gulir dan angka pemakaian.
 import { group } from './util.js';
+import { initReaksi } from './reaksi.js';
 import { onUsage, loadUsage } from './usage.js';
+import { initTema } from './tema.js';
+import { initPlanet } from './planet.js';
+import { initBintang } from './bintang.js';
+import { initEfek, gulirKe } from './efek.js';
 
 const diam = matchMedia('(prefers-reduced-motion: reduce)');
 const $ = (s) => document.querySelector(s);
@@ -10,11 +15,6 @@ function gulir() {
   antre = false;
   const menu = $('#menu'), y = aktif ? menu.scrollTop : 0, h = innerHeight || 1;
   $('.nav').classList.toggle('solid', y > 24);
-  if (diam.matches) return;
-  // bola bumi tertinggal di belakang isi halaman dan meredup
-  const stage = $('#stage');
-  stage.style.transform = y ? `translate3d(0, ${-Math.min(y, h) * 0.28}px, 0)` : '';
-  stage.style.opacity = y ? String(Math.max(0.28, 1 - (y / h) * 0.85)) : '';
 }
 
 // angka menghitung naik ke nilai baru
@@ -44,19 +44,25 @@ export function initLanding() {
   menu.addEventListener('click', (e) => {
     const ke = e.target.closest('[data-scroll]')?.dataset.scroll;
     if (!ke) return;
-    const behavior = diam.matches ? 'auto' : 'smooth';
-    if (ke === 'top') menu.scrollTo({ top: 0, behavior });
-    else document.getElementById(ke).scrollIntoView({ behavior, block: 'start' });
+    gulirKe(ke);
   });
 
   onUsage(({ orang, km }) => {
     // tampil hanya kalau ada angka asli dari server
     $('#usage').hidden = !orang;
+    $('#usageKmBox').hidden = !orang;
     if (!orang) return;
+    const kali = km / 40075;
+    $('#usageBumi').textContent = kali >= 1 ? `≈ ${kali.toLocaleString('id-ID', { maximumFractionDigits: 1 })}× keliling bumi` : `${Math.round(kali * 100)}% jalan keliling bumi`;
     hitungNaik($('#usageOrang'), orang);
     if (km >= 1e6) {
       $('#usageKm').textContent = (km / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' juta';
     } else hitungNaik($('#usageKm'), km);
   });
   loadUsage();
+  initReaksi();
+  initTema();
+  initPlanet(document.getElementById('planet'));
+  initEfek();
+  initBintang();
 }

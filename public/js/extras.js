@@ -3,21 +3,15 @@ import { drawPhoto } from './studio.js';
 import { CITIES, passedCities } from './cities.js';
 
 const get = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
-export const opts = { judul: get('judul', ''), kendaraan: get('kendaraan', 'motor'), globe: get('globe', 'nyala'), daerah: get('daerah', 'nyala'), wm: get('wm', '© oxsha'), pendar: get('pendar', 'lembut'),
-  garis: get('garis', 'solid'), outro: get('outro', 'klasik'), sensor: get('sensor', 'mati'), radius: get('radius', '500'), blur: get('blur', 'nyala') };
+export const opts = { judul: get('judul', ''), kendaraan: get('kendaraan', 'motor'), globe: get('globe', 'nyala'), daerah: get('daerah', 'nyala'),
+  garis: get('garis', 'solid'), outro: get('outro', 'klasik'), sensor: get('sensor', 'mati'), radius: get('radius', '500'), blur: get('blur', 'nyala'),
+  lblKota: get('lblKota', 'nyala'), lblGunung: get('lblGunung', 'nyala'), hud: get('hud', 'lengkap'), relief: get('relief', 'tinggi'), outroV2: get('outroV2', 'orbit'), efek: get('efek', 'mati') };
 export const setOpt = (k, v) => { opts[k] = v; try { localStorage.setItem(k, v); } catch { /* penuh */ } };
 const kota = new Set(CITIES.map((c) => c.name));
 export const jumlahKota = (m) => passedCities(m).filter((c) => kota.has(c.name)).length;
 
-export function judulTuring(m) {
-  if (opts.judul) return opts.judul;
-  const semua = passedCities(m), besar = semua.filter((c) => kota.has(c.name));
-  const list = besar.length > 1 ? besar : semua;
-  if (!list.length) return '';
-  const a = list[0], jarak = (c) => Math.hypot(c.x - a.x, c.y - a.y);
-  const b = list.reduce((p, c) => (jarak(c) > jarak(p) ? c : p), a);
-  return a === b ? a.name : `${a.name} – ${b.name}`;
-}
+// judul pembuka bersifat opsional: kosong = tidak tampil di mana pun
+export const judulTuring = () => opts.judul;
 
 function box(ctx, x, y, w, h, r, fill) {
   ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, r); ctx.fillStyle = fill; ctx.fill();
